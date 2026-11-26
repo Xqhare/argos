@@ -24,6 +24,7 @@ version = "0.2.0"
 dependencies = [
  "areia",
  "athena",
+ "eshu",
  "horae",
  "mawu",
  "nabu",
@@ -38,6 +39,15 @@ source = "git+https://github.com/xqhare/athena#928384525d577301f807fd12bbd438907
 dependencies = [
  "aequa",
  "libc",
+ "nemesis",
+]
+
+[[package]]
+name = "eshu"
+version = "1.0.0"
+source = "git+https://github.com/xqhare/eshu#f37e22b298e0d28552db67a3ac16810f002fef6d"
+dependencies = [
+ "athena",
  "nemesis",
 ]
 

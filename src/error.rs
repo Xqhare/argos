@@ -5,6 +5,7 @@ use nemesis::NemesisError;
 pub enum ArgosError {
     Environment(String),
     SetupProcess(String),
+    Cli(String),
     SetupRepoConfig(String),
     IntegrateRepo(String),
     IntegrateRepoTest(String),
@@ -27,6 +28,7 @@ impl std::fmt::Display for ArgosError {
                 write!(f, "Integrate Repo License Error: {e}")
             }
             ArgosError::Json(e) => write!(f, "JSON Error: {e}"),
+            ArgosError::Cli(e) => write!(f, "CLI Error: {e}"),
             ArgosError::Git(e) => write!(f, "Git Error: {e}"),
             ArgosError::XffValue(e) => write!(f, "XFF Value Error: {e}"),
             ArgosError::Xff(e) => write!(f, "XFF Error: {e}"),

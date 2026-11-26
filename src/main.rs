@@ -10,6 +10,7 @@ use crate::{
     utils::sort_repo_list,
 };
 
+mod cli;
 mod env;
 mod error;
 mod repo;
