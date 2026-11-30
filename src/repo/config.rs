@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use nabu::{Object, XffValue};
+use nabu::{Object, XffValue, xff};
 
 use crate::{
     env::RepoEnvironment,
@@ -17,28 +17,62 @@ pub struct RepoConfig {
 }
 
 impl RepoConfig {
-    pub fn new(repo_env: &RepoEnvironment) -> ArgosResult<Self> {
+    pub fn new(
+        repo_env: &RepoEnvironment,
+        do_dry: bool,
+        dry: &mut Vec<String>,
+        steps: &Option<Vec<String>>,
+    ) -> ArgosResult<Self> {
         if repo_env.repo_advanced_config_path.exists() {
+            if do_dry {
+                dry.push(format!(
+                    "Found advanced configuration file at: '{:#?}'",
+                    &repo_env.repo_advanced_config_path
+                ));
+            }
             let advanced_config = try_read_json(&repo_env.repo_advanced_config_path)?;
-            deconstruct_advanced_config(&advanced_config)
+            deconstruct_advanced_config(&advanced_config, steps)
         } else if repo_env.repo_basic_config_path.exists() {
+            if do_dry {
+                dry.push(format!(
+                    "Found basic configuration file at: '{:#?}'",
+                    &repo_env.repo_basic_config_path
+                ));
+            }
             let basic_config = try_read_json(&repo_env.repo_basic_config_path)?;
-            deconstruct_basic_config(&basic_config)
+            deconstruct_basic_config(&basic_config, steps)
         } else {
-            Ok(fallback_constructor())
+            if do_dry {
+                dry.push(format!(
+                    "Found neither a basic (searched at '{:#?}'), nor an advanced configuration file (searched at: '{:#?}') ",
+                    &repo_env.repo_basic_config_path,
+                    &repo_env.repo_advanced_config_path
+                ));
+                dry.push("Using fallback constuctor.".to_string());
+            }
+            Ok(fallback_constructor(steps))
         }
     }
 }
 
-fn deconstruct_basic_config(basic_config: &XffValue) -> ArgosResult<RepoConfig> {
-    if let Some(array) = basic_config.as_array() {
+fn deconstruct_basic_config(
+    basic_config: &XffValue,
+    steps: &Option<Vec<String>>,
+) -> ArgosResult<RepoConfig> {
+    if let Some(array) = basic_config.into_array() {
+        let array = if let Some(steps) = steps {
+            let tmp = xff!(steps.clone());
+            tmp.into_array().expect("Must be array")
+        } else {
+            array
+        };
         let mut commands = vec![];
         let all_commands = all_commands();
         for command in array {
             if let Some(command) = command.into_string() {
                 let command = command.to_lowercase().trim().to_string();
                 if command == "all" {
-                    return Ok(fallback_constructor());
+                    return Ok(fallback_constructor(steps));
                 } else if all_commands.contains(&command) {
                     commands.push(command);
                 } else {
@@ -67,7 +101,10 @@ fn deconstruct_basic_config(basic_config: &XffValue) -> ArgosResult<RepoConfig> 
 
 const FINAL_CMDS: [&str; 4] = ["clippy", "format", "license", "update"];
 
-fn deconstruct_advanced_config(advanced_config: &XffValue) -> ArgosResult<RepoConfig> {
+fn deconstruct_advanced_config(
+    advanced_config: &XffValue,
+    steps: &Option<Vec<String>>,
+) -> ArgosResult<RepoConfig> {
     if let Some(config) = advanced_config.as_object() {
         let all_commands = all_commands();
         let mut commands = vec![];
@@ -145,6 +182,9 @@ fn deconstruct_advanced_config(advanced_config: &XffValue) -> ArgosResult<RepoCo
             }
         }
         commands.extend(final_commands);
+        if let Some(steps) = steps {
+            commands = steps.clone();
+        }
         Ok(RepoConfig {
             commands,
             dependencies: Some(dependencies),
@@ -162,9 +202,14 @@ fn deconstruct_advanced_config(advanced_config: &XffValue) -> ArgosResult<RepoCo
 ///
 /// Provides a default repo config;
 /// Pretends a `argus.json` exists with "all" as contents
-fn fallback_constructor() -> RepoConfig {
+fn fallback_constructor(steps: &Option<Vec<String>>) -> RepoConfig {
+    let commands = if let Some(steps) = steps {
+        steps.clone()
+    } else {
+        all_commands()
+    };
     RepoConfig {
-        commands: all_commands(),
+        commands,
         dependencies: None,
         cmd_args: None,
         cmd_requires_ext: None,

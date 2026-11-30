@@ -5,7 +5,6 @@ use thoth::Thoth;
 use crate::{
     env::RepoEnvironment,
     error::{ArgosError, ArgosResult},
-    repo::config::RepoConfig,
     utils::git::latest_git_commit_year,
 };
 
@@ -45,20 +44,51 @@ use crate::{
 /// Assumes years are *always* 4 characters long and only ',' & '-' are used for year separation.
 pub fn license_repo(
     repo_env: &RepoEnvironment,
-    _repo_config: &RepoConfig,
+    do_dry: bool,
+    dry: &mut Vec<String>,
 ) -> ArgosResult<(bool, String)> {
     let license_file = match find_license_file(repo_env) {
-        Ok(path) => path,
-        Err(e) => return Ok((false, e.to_string())),
+        Ok(path) => {
+            if do_dry {
+                dry.push(format!("Found a license file at: ’{path:#?}"));
+            }
+            path
+        }
+        Err(e) => {
+            if do_dry {
+                dry.push(format!("Error during search for license file: '{e:#?}'"));
+            }
+            return Ok((false, e.to_string()));
+        }
     };
     let license_text = match std::fs::read_to_string(&license_file) {
         Ok(text) => text,
         Err(e) => {
+            if do_dry {
+                dry.push(format!("Could not read license file: ’{e:#?}"));
+            }
             return Ok((false, format!("Could not read license file: {e}")));
         }
     };
     let last_commit_year = latest_git_commit_year(&repo_env.repo_path)?;
-    handle_license_text(&license_text, &last_commit_year, repo_env, false)
+    if do_dry {
+        dry.push(format!(
+            "Last year with any commit found: '{last_commit_year}'"
+        ));
+        let new_text = handle_license_text(&license_text, &last_commit_year, repo_env, true)?;
+        if new_text.0 {
+            dry.push(format!(
+                "> Argos would have updated the license.\nNew text would have been:\n'{}",
+                new_text.1
+            ));
+        }
+        Ok((
+            true,
+            "Command not run; '--dry-run' passed in, skipping all execution.".to_string(),
+        ))
+    } else {
+        handle_license_text(&license_text, &last_commit_year, repo_env, false)
+    }
 }
 
 fn handle_license_text(

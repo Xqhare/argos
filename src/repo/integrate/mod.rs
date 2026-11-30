@@ -42,13 +42,17 @@ pub fn integrate_repo(
     repo_env: &RepoEnvironment,
     repo_config: &RepoConfig,
     failed_repos: &[String],
+    do_dry: bool,
+    dry: &mut Vec<String>,
+    no_commit: bool,
 ) -> ArgosResult<bool> {
     let mut one_failed = false;
     // in format (failed_cmd_name, failed_output)
     let mut first_failed_output: Option<(String, String)> = None;
     let mut results = Object::new();
 
-    if !check_for_failed_dependencies(repo_config.dependencies.as_ref(), failed_repos) {
+    if !check_for_failed_dependencies(repo_config.dependencies.as_ref(), failed_repos, dry, do_dry)
+    {
         results.insert("all_succeeded".to_string(), false);
         let fails_ary: Vec<&String> = repo_config
             .dependencies
@@ -72,32 +76,31 @@ pub fn integrate_repo(
             str
         };
         results.insert("first_failed_command", fails);
-        save_results(repo_env, &results)?;
-        return Ok(false);
-    }
-
-    let (init_test_success, message) = test_repo(env, repo_env, repo_config)?;
-    if !init_test_success {
-        results.insert("all_succeeded", false);
-        results.insert(
-            "first_failed_command",
-            format!("Initial test of repo failed, no CI run. Error message: '{message}'"),
-        );
-        save_results(repo_env, &results)?;
+        if do_dry {
+            dry.push(format!(
+                "> Argos would now save the results. The result is {results:#?}."
+            ));
+            dry.push(format!(
+                "The paths of the files would have been: '{:#?}' & '{:#?}'",
+                repo_env.repo_tracking_xff, repo_env.repo_tracking_json
+            ));
+        } else {
+            save_results(repo_env, &results)?;
+        }
         return Ok(false);
     }
 
     for command in &repo_config.commands {
         let (success, output) = match command.as_str() {
-            "build" => build_repo(env, repo_env, repo_config)?,
-            "test" => test_repo(env, repo_env, repo_config)?,
-            "examples-test" => examples_test_repo(env, repo_env, repo_config)?,
-            "doc" => doc_repo(env, repo_env, repo_config)?,
-            "doc-test" => doc_test_repo(env, repo_env, repo_config)?,
-            "clippy" => clippy_repo(env, repo_env, repo_config)?,
-            "format" => format_repo(env, repo_env, repo_config)?,
-            "update" => update_repo(env, repo_env, repo_config)?,
-            "license" => license_repo(repo_env, repo_config)?,
+            "build" => build_repo(env, repo_env, repo_config, do_dry, dry)?,
+            "test" => test_repo(env, repo_env, repo_config, do_dry, dry)?,
+            "examples-test" => examples_test_repo(env, repo_env, repo_config, do_dry, dry)?,
+            "doc" => doc_repo(env, repo_env, repo_config, do_dry, dry)?,
+            "doc-test" => doc_test_repo(env, repo_env, repo_config, do_dry, dry)?,
+            "clippy" => clippy_repo(env, repo_env, repo_config, do_dry, dry)?,
+            "format" => format_repo(env, repo_env, repo_config, do_dry, dry)?,
+            "update" => update_repo(env, repo_env, repo_config, do_dry, dry)?,
+            "license" => license_repo(repo_env, do_dry, dry)?,
             _ => {
                 return Err(ArgosError::IntegrateRepo(format!(
                     "Unknown command: {command}"
@@ -115,27 +118,52 @@ pub fn integrate_repo(
     }
 
     if !one_failed {
-        let (second_test_success, second_message) = test_repo(env, repo_env, repo_config)?;
+        let (second_test_success, second_message) =
+            test_repo(env, repo_env, repo_config, do_dry, dry)?;
         if second_test_success {
-            git_commit(
-                &repo_env.repo_path,
-                "All CI passes OK",
-                "Automated changes added & tested.",
-            )?;
-            git_push(&repo_env.repo_path)?;
+            if do_dry {
+                if no_commit {
+                    dry.push("> Argos would skip committing and pushing any changes as the '--no-commit' was used.".to_string());
+                } else {
+                    dry.push("> Argos would now commit all changes.".to_string());
+                    dry.push("> Argos would now push all changes.".to_string());
+                }
+            } else if !no_commit {
+                git_commit(
+                    &repo_env.repo_path,
+                    "All CI passes OK",
+                    "Automated changes added & tested.",
+                )?;
+                git_push(&repo_env.repo_path)?;
+            }
             results.insert("hash", latest_git_hash(&repo_env.repo_path)?);
         } else {
             // What to do if the second test fails?
             one_failed = true;
             first_failed_output = Some((
                 "secondary repo integration test".to_string(),
-                second_message,
+                second_message.clone(),
             ));
-            // And reset repo changes?
-            git_restore(&repo_env.repo_path)?;
+            if do_dry {
+                dry.push(format!(
+                    "Second testing pass failed.\nMessage: '{second_message}'"
+                ));
+                dry.push("> Argos would now revert all local changes.".to_string());
+            } else {
+                // And reset repo changes?
+                git_restore(&repo_env.repo_path)?;
+            }
         }
     } else {
-        git_restore(&repo_env.repo_path)?;
+        if do_dry {
+            dry.push(format!(
+                "Any integration pass failed.\nMessage: '{}'",
+                first_failed_output.as_ref().expect("There is a failure").1
+            ));
+            dry.push("> Argos would now revert all local changes.".to_string());
+        } else {
+            git_restore(&repo_env.repo_path)?;
+        }
     }
     if let Some(output) = first_failed_output {
         results.insert(
@@ -146,14 +174,28 @@ pub fn integrate_repo(
 
     results.insert("all_succeeded".to_string(), !one_failed);
 
-    save_results(repo_env, &results)?;
+    if do_dry {
+        dry.push(format!(
+            "> Argos would now persist the test results to: '{:#?}'",
+            repo_env.repo_tracking_xff
+        ));
+        dry.push(format!("Results: '{results:#?}'"));
+    } else {
+        save_results(repo_env, &results)?;
+    }
 
-    // Handle cleanup
-    let target_path = repo_env.repo_path.join("target");
-    let target_size = get_dir_size(&target_path).unwrap_or(0);
+    if do_dry {
+        dry.push(format!(
+            "> Argos would now clean temporary data created during the integration run.",
+        ));
+    } else {
+        // Handle cleanup
+        let target_path = repo_env.repo_path.join("target");
+        let target_size = get_dir_size(&target_path).unwrap_or(0);
 
-    if one_failed || target_size > TARGET_DIR_LIMIT {
-        clean_repo(env, repo_env, repo_config)?;
+        if one_failed || target_size > TARGET_DIR_LIMIT {
+            clean_repo(env, repo_env, repo_config)?;
+        }
     }
 
     Ok(!one_failed)
@@ -284,13 +326,24 @@ fn get_repo_args(repo_config: &RepoConfig, command: &str) -> Vec<String> {
 fn check_for_failed_dependencies(
     dependencies: Option<&Vec<String>>,
     failed_repos: &[String],
+    dry: &mut Vec<String>,
+    do_dry: bool,
 ) -> bool {
+    if do_dry {
+        dry.push("Checking for failed dependencies.".to_string());
+    }
     if let Some(deps) = dependencies {
         for dependency in deps {
             if failed_repos.contains(dependency) {
+                if do_dry {
+                    dry.push(format!("Found failing dependency '{dependency}'."));
+                }
                 return false;
             }
         }
+    }
+    if do_dry {
+        dry.push("All dependencies passing.".to_string());
     }
     true
 }
@@ -476,6 +529,10 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
+    use athena::text_layouter::TextLayouter;
+    use eshu::MAX_HELP_TEXT_WIDTH;
+    use thoth::Thoth;
+
     use super::*;
 
     fn make_test_envs(root: &Path, repo: &str) -> (Environment, RepoEnvironment) {
@@ -488,6 +545,10 @@ mod tests {
         fs::create_dir_all(&repo_config_dir_path).unwrap();
         fs::write(&default_dockerfile_path, "FROM rust:latest\n").unwrap();
 
+        let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        layouter.reserve(32);
+        let thoth = Thoth::new().unwrap();
+        let lockfile = root.to_path_buf().join("lockfile.lock");
         let env = Environment {
             git_root_url: String::new(),
             argos_root_path: root.to_path_buf(),
@@ -498,6 +559,9 @@ mod tests {
             default_dockerfile_path,
             docker_empty_context_path,
             built_images: HashSet::new(),
+            layouter,
+            lockfile,
+            thoth,
         };
 
         let repo_env = RepoEnvironment {

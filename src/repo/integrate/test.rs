@@ -20,7 +20,19 @@ pub fn test_repo(
     env: &mut Environment,
     repo_env: &RepoEnvironment,
     repo_config: &RepoConfig,
+    do_dry: bool,
+    dry: &mut Vec<String>,
 ) -> ArgosResult<(bool, String)> {
     let args = get_repo_args(repo_config, "test");
-    run_cargo_cmd(env, repo_env, repo_config, "test", "test", args)
+    if do_dry {
+        dry.push(format!(
+            "> Argos would now run 'cargo test' with the arguments '{args:#?}'."
+        ));
+        Ok((
+            true,
+            "Command not run; '--dry-run' passed in, skipping all execution.".to_string(),
+        ))
+    } else {
+        run_cargo_cmd(env, repo_env, repo_config, "test", "test", args)
+    }
 }

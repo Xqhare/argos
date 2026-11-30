@@ -1,11 +1,24 @@
 use nabu::error::NabuError;
 use nemesis::NemesisError;
 
+pub mod exit_codes {
+    /// Exit code for OK
+    pub const EXIT_OK: i32 = 0;
+    /// Exit code for any general error
+    pub const EXIT_ERR: i32 = 1;
+    /// Exit code if the lockfile is present
+    pub const EXIT_LOCKED: i32 = 2;
+    /// Exit code if the usage is incorrect.
+    ///
+    /// # NOTE
+    /// When using this code, add some information about the correct usage.
+    pub const EXIT_USAGE: i32 = 3;
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ArgosError {
     Environment(String),
     SetupProcess(String),
-    Cli(String),
     SetupRepoConfig(String),
     IntegrateRepo(String),
     IntegrateRepoTest(String),
@@ -28,7 +41,6 @@ impl std::fmt::Display for ArgosError {
                 write!(f, "Integrate Repo License Error: {e}")
             }
             ArgosError::Json(e) => write!(f, "JSON Error: {e}"),
-            ArgosError::Cli(e) => write!(f, "CLI Error: {e}"),
             ArgosError::Git(e) => write!(f, "Git Error: {e}"),
             ArgosError::XffValue(e) => write!(f, "XFF Value Error: {e}"),
             ArgosError::Xff(e) => write!(f, "XFF Error: {e}"),

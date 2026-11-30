@@ -1,9 +1,12 @@
 #![warn(clippy::all)]
 #![warn(clippy::pedantic)]
 
+use athena::text_layouter::TextLayouter;
+use eshu::MAX_HELP_TEXT_WIDTH;
 use nabu::Array;
 
 use crate::{
+    cli::cli,
     env::Environment,
     error::{ArgosError, ArgosResult},
     repo::continuously_integrate_repo,
@@ -17,47 +20,61 @@ mod repo;
 mod utils;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Set up and check environment
-    let mut env = Environment::new()?;
-    // Continously integrate
-    continuously_integrate(&mut env)?;
-    Ok(())
+    cli(&mut Environment::new()?)
 }
 
-fn continuously_integrate(env: &mut Environment) -> ArgosResult<()> {
-    let repo_list = read_repo_list(env)?;
-    let sorted_repo_list = sort_repo_list(&repo_list, env)?;
+fn continuously_integrate(
+    env: &mut Environment,
+    repos: Array,
+    skip_unchanged: bool,
+    no_commit: bool,
+    steps: &Option<Vec<String>>,
+    do_dry: bool,
+    dry: &mut Vec<String>,
+) -> ArgosResult<()> {
     let mut failed_repos: Vec<String> = Vec::new();
-    for repo in sorted_repo_list {
+    for repo in repos {
         let repo = repo.into_string().ok_or(ArgosError::XffValue(
             "Repo array must contain only strings as children.".to_string(),
         ))?;
-        if !continuously_integrate_repo(env, &repo, &failed_repos) {
+        let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        if do_dry {
+            layouter.reserve(128);
+            layouter.line(format!("Integrating '{repo}'")).blank_line();
+        }
+        if !continuously_integrate_repo(
+            env,
+            &repo,
+            &failed_repos,
+            skip_unchanged,
+            no_commit,
+            steps,
+            do_dry,
+            dry,
+        ) {
             failed_repos.push(repo);
+        }
+        if do_dry {
+            layouter.separator();
+            dry.push(layouter.render(&env.thoth)?);
         }
     }
     Ok(())
 }
 
+fn make_repo_list(env: &mut Environment) -> ArgosResult<Array> {
+    let repo_list = read_repo_list(env)?;
+    sort_repo_list(&repo_list, env)
+}
+
 fn read_repo_list(env: &mut Environment) -> ArgosResult<Array> {
-    let repo_list = mawu::read::json(&env.repo_list_path)?.into_object();
-    if let Some(repo_list) = repo_list {
-        // Providing a git_root is optional
-        if let Some(git_root) = repo_list.get("git_root") {
-            env.git_root_url = git_root.into_string().ok_or(ArgosError::XffValue(
-                "Supplied git root must be a string".to_string(),
-            ))?;
-        }
-        match repo_list.get("repos") {
-            Some(repos) => match repos.into_array() {
-                Some(repos) => Ok(repos),
-                None => Err(ArgosError::Json("Repo list is not an array".to_string())),
-            },
-            None => Err(ArgosError::Json(
-                "Repo list is missing repos array".to_string(),
-            )),
-        }
-    } else {
-        Err(ArgosError::Json("Repo list is not an array".to_string()))
-    }
+    mawu::read::json(&env.repo_list_path)?
+        .into_object()
+        .ok_or(ArgosError::Json("Repo list is not an array".to_string()))?
+        .get("repos")
+        .ok_or(ArgosError::Json(
+            "Repo list is missing repos array".to_string(),
+        ))?
+        .into_array()
+        .ok_or(ArgosError::Json("Repo list is not an array".to_string()))
 }

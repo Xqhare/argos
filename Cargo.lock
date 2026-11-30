@@ -34,18 +34,19 @@ dependencies = [
 
 [[package]]
 name = "athena"
-version = "2.2.0"
-source = "git+https://github.com/xqhare/athena#928384525d577301f807fd12bbd4389079085935"
+version = "2.2.1"
+source = "git+https://github.com/xqhare/athena#8a56412034238329af4fb1b6326668efeb1a8eab"
 dependencies = [
  "aequa",
  "libc",
  "nemesis",
+ "thoth",
 ]
 
 [[package]]
 name = "eshu"
-version = "1.0.0"
-source = "git+https://github.com/xqhare/eshu#f37e22b298e0d28552db67a3ac16810f002fef6d"
+version = "1.1.0"
+source = "git+https://github.com/xqhare/eshu#6ff4902df1052e5545f025667b5ba0ee4e552e26"
 dependencies = [
  "athena",
  "nemesis",
@@ -94,7 +95,7 @@ source = "git+https://github.com/xqhare/nemesis#8bb94ecc2355caa7427f73424963f0ed
 [[package]]
 name = "thoth"
 version = "1.0.0"
-source = "git+https://github.com/xqhare/thoth#a10f03fdf183cb221529b1102405a77a4256e4ac"
+source = "git+https://github.com/xqhare/thoth#c6a5ea4ea80a0f8f0a5e16d84be5ae41b18b2f6d"
 dependencies = [
  "nemesis",
 ]

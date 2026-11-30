@@ -4,8 +4,10 @@ use std::path::PathBuf;
 
 use crate::error::{ArgosError, ArgosResult};
 use areia::BaseDirs;
-use athena::process::{IoNiceClass, SchedulerPolicy, set_ionice_value, set_scheduler};
+use athena::text_layouter::TextLayouter;
+use eshu::MAX_HELP_TEXT_WIDTH;
 use nabu::{Array, Object, XffValue};
+use thoth::Thoth;
 
 // I assume a correctly set up git config
 const GIT_ROOT_URL: &str = "ssh://git@serverle:2222/Xqhare/";
@@ -64,6 +66,9 @@ pub struct Environment {
     pub default_dockerfile_path: PathBuf,
     pub docker_empty_context_path: PathBuf,
     pub built_images: HashSet<String>,
+    pub lockfile: PathBuf,
+    pub thoth: Thoth,
+    pub layouter: TextLayouter,
 }
 
 impl Environment {
@@ -130,9 +135,24 @@ impl Environment {
             })?;
         }
 
-        setup_process()?;
+        let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        layouter.reserve(32);
+        let thoth = Thoth::new()
+            .map_err(|err| ArgosError::SetupProcess(format!("Cannot initalise 'Thoth': {err}")))?;
+        let lockfile = argos_root_path.clone().join("lockfile.lock");
+        let repo_list = mawu::read::json(&repo_list_path)?
+            .into_object()
+            .ok_or(ArgosError::Json("Repo list is not an array".to_string()))?;
+        // Providing a git_root is optional
+        let git_root_url = if let Some(git_root) = repo_list.get("git_root") {
+            git_root.into_string().ok_or(ArgosError::XffValue(
+                "Supplied git root must be a string".to_string(),
+            ))?
+        } else {
+            GIT_ROOT_URL.to_string()
+        };
         Ok(Environment {
-            git_root_url: GIT_ROOT_URL.to_string(),
+            git_root_url,
             repo_list_path,
             argos_repo_tracking_path,
             argos_root_path,
@@ -141,20 +161,9 @@ impl Environment {
             default_dockerfile_path,
             docker_empty_context_path,
             built_images: HashSet::new(),
+            layouter,
+            thoth,
+            lockfile,
         })
     }
-}
-
-fn setup_process() -> ArgosResult<()> {
-    if let Err(e) = set_scheduler(SchedulerPolicy::Idle, 19) {
-        return Err(ArgosError::SetupProcess(format!(
-            "Failed to set scheduler: {e}"
-        )));
-    }
-    if let Err(e) = set_ionice_value(IoNiceClass::Idle, 0) {
-        return Err(ArgosError::SetupProcess(format!(
-            "Failed to set ionice value: {e}"
-        )));
-    }
-    Ok(())
 }
