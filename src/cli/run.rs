@@ -29,16 +29,8 @@ pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
     }
     let skip_unchanged = cli.is_flag_entered("skip-unchanged");
 
-    let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
     let (mut dry, do_dry) = {
         if cli.is_flag_entered("dry-run") {
-            dry_run_layouter.reserve(128);
-            dry_run_layouter
-                .line("Argos is doing a 'dry-run'. No changes will be made.")
-                .blank_line()
-                .line("Actions Argos *would* have taken are prepended with a '>'.")
-                .line("E.g. '> Argos would now clone the repo …'.")
-                .blank_line();
             (Vec::<String>::with_capacity(128), true)
         } else {
             (Vec::with_capacity(0), false)
@@ -60,6 +52,14 @@ pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         exit(EXIT_ERR)
     }
     if do_dry {
+        let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        dry_run_layouter.reserve(dry.len() + 5);
+        dry_run_layouter
+            .line("Argos is doing a 'dry-run'. No changes will be made.")
+            .blank_line()
+            .line("Actions Argos *would* have taken are prepended with a '>'.")
+            .line("E.g. '> Argos would now clone the repo …'.")
+            .blank_line();
         for entry in dry {
             dry_run_layouter.line(entry);
         }

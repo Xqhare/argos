@@ -1,10 +1,13 @@
 use std::io::stdin;
 
-use eshu::{CliCommand, CliFlag};
+use athena::text_layouter::TextLayouter;
+use eshu::{CliCommand, CliFlag, MAX_HELP_TEXT_WIDTH};
+use nabu::Array;
 
 use crate::{
     cli::{flags::clean_flags, get_repo_list_or_projects},
-    env::Environment,
+    env::{Environment, RepoEnvironment},
+    error::ArgosResult,
 };
 pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
     let projects = get_repo_list_or_projects(cli, env);
@@ -33,12 +36,43 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         cli.print_help();
         return;
     }
+    let (mut dry, do_dry) = {
+        if dry_run {
+            (Vec::<String>::with_capacity(128), true)
+        } else {
+            (Vec::with_capacity(0), false)
+        }
+    };
     if !dry_run && !yes_overwrite {
         if !get_user_confirmation() {
             return;
         }
     }
-    println!("get deleted fucko!")
+    println!("get deleted fucko!");
+    if do_dry {
+        let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        dry_run_layouter.reserve(dry.len() + 5);
+        dry_run_layouter
+            .line("Argos is doing a 'dry-run'. No changes will be made.")
+            .blank_line()
+            .line("Actions Argos *would* have taken are prepended with a '>'.")
+            .line("E.g. '> Argos would now clean …'.")
+            .blank_line();
+        for entry in dry {
+            dry_run_layouter.line(entry);
+        }
+        let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
+        println!("{text}");
+        return;
+    }
+}
+
+fn gather_project_files(repos: &Array, env: &Environment) -> ArgosResult<Vec<RepoEnvironment>> {
+    let mut out = Vec::with_capacity(repos.len());
+    for repo in repos {
+        out.push(RepoEnvironment::new(&repo.to_string(), env)?)
+    }
+    Ok(out)
 }
 
 fn get_user_confirmation() -> bool {
