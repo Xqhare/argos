@@ -8,69 +8,38 @@ use eshu::{CliCommand, CliFlag, MAX_HELP_TEXT_WIDTH, Store};
 use thoth::Thoth;
 
 use crate::{
-    cli::flags::{globals::get_projects, run_flags},
+    cli::{flags::run_flags, get_repo_list_or_projects},
     continuously_integrate,
     env::Environment,
     error::{
         ArgosError, ArgosResult,
-        exit_codes::{EXIT_ERR, EXIT_LOCKED, EXIT_OK, EXIT_USAGE},
+        exit_codes::{EXIT_ERR, EXIT_USAGE},
     },
-    make_repo_list,
+    remove_lockfile,
 };
 
 pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
-    if env.lockfile.exists() {
-        eprintln!(
-            "Lockfile found. Another Argos instance may be running or Argos crashed in a previous run.\n\nRemove '{:#?}' if error persists and you have made sure no other Argos instance is active.",
-            env.lockfile
-        );
-        exit(EXIT_LOCKED)
-    } else {
-        if let Err(err) = std::fs::write(&env.lockfile, &[]) {
-            eprintln!("Cannot write lockfile. Aborting.\n\nError: {err}");
-            exit(EXIT_ERR)
-        }
-    }
-    let projects = {
-        let supplied = get_projects(cli, env);
-        if supplied.is_empty() {
-            match make_repo_list(env) {
-                Ok(list) => list,
-                Err(err) => {
-                    eprintln!("Cannot create repo list.\n\nError: '{err}'");
-                    exit(EXIT_ERR)
-                }
-            }
-        } else {
-            supplied
-        }
-    };
+    let projects = get_repo_list_or_projects(cli, env);
     if cli.is_flag_entered("idle") {
         if let Err(err) = setup_process() {
             eprintln!("Cannot setup process with 'IDLE' scheduler.\n\nError: '{err}'");
+            remove_lockfile(&env.lockfile);
             exit(EXIT_ERR)
         }
     }
     let skip_unchanged = cli.is_flag_entered("skip-unchanged");
-    let mut dry_run_layouter = {
-        let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
-        layouter.reserve(128);
-        layouter
-            .line("Argos is doing a 'dry-run'. No changes will be made.")
-            .blank_line()
-            .line("Actions Argos *would* have taken are prepended with a '>'.")
-            .line("E.g. '> Argos would now clone the repo …'.")
-            .blank_line();
-        layouter
-    };
-    let dry_run: Option<()> = if cli.is_flag_entered("dry-run") {
-        Some(())
-    } else {
-        None
-    };
+
+    let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
     let (mut dry, do_dry) = {
-        if dry_run.is_some() {
-            (Vec::<String>::with_capacity(64), true)
+        if cli.is_flag_entered("dry-run") {
+            dry_run_layouter.reserve(128);
+            dry_run_layouter
+                .line("Argos is doing a 'dry-run'. No changes will be made.")
+                .blank_line()
+                .line("Actions Argos *would* have taken are prepended with a '>'.")
+                .line("E.g. '> Argos would now clone the repo …'.")
+                .blank_line();
+            (Vec::<String>::with_capacity(128), true)
         } else {
             (Vec::with_capacity(0), false)
         }
@@ -87,13 +56,7 @@ pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         &mut dry,
     ) {
         eprintln!("Error during integration.\n\nError: '{err}'");
-        exit(EXIT_ERR)
-    }
-    if let Err(err) = std::fs::remove_file(&env.lockfile) {
-        eprintln!(
-            "Cannot remove lockfile. Please remove '{:#?}' manually.\n\nError: {err}",
-            env.lockfile
-        );
+        remove_lockfile(&env.lockfile);
         exit(EXIT_ERR)
     }
     if do_dry {
@@ -102,7 +65,7 @@ pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         }
         let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
         println!("{text}");
-        exit(EXIT_OK)
+        return;
     }
 }
 
@@ -179,6 +142,7 @@ fn get_steps<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> Option<Vec<Strin
                             .render(&env.thoth)
                             .expect("Must be valid utf");
                         eprintln!("{err}");
+                        remove_lockfile(&env.lockfile);
                         exit(EXIT_USAGE)
                     }
                 }

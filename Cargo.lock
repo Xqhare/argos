@@ -46,7 +46,7 @@ dependencies = [
 [[package]]
 name = "eshu"
 version = "1.1.0"
-source = "git+https://github.com/xqhare/eshu#6ff4902df1052e5545f025667b5ba0ee4e552e26"
+source = "git+https://github.com/xqhare/eshu#a8ea98687efc3d1e8507db148afb509bf8a823a0"
 dependencies = [
  "athena",
  "nemesis",

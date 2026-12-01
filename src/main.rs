@@ -4,10 +4,12 @@
 use athena::text_layouter::TextLayouter;
 use eshu::MAX_HELP_TEXT_WIDTH;
 use nabu::Array;
+use std::{path::PathBuf, process::exit};
 
 use crate::{
     cli::cli,
     env::Environment,
+    error::exit_codes::{EXIT_ERR, EXIT_LOCKED},
     error::{ArgosError, ArgosResult},
     repo::continuously_integrate_repo,
     utils::sort_repo_list,
@@ -20,7 +22,36 @@ mod repo;
 mod utils;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    cli(&mut Environment::new()?)
+    let mut env = Environment::new()?;
+    cli(&mut env)?;
+    Ok(())
+}
+
+fn write_lockfile(lockfile: &PathBuf) {
+    if lockfile.exists() {
+        eprintln!(
+            "Lockfile found. Another Argos instance may be running or Argos crashed in a previous run.\n\nRemove '{:#?}' if error persists and you have made sure no other Argos instance is active.",
+            lockfile
+        );
+        exit(EXIT_LOCKED)
+    } else {
+        if let Err(err) = std::fs::write(&lockfile, &[]) {
+            eprintln!("Cannot write lockfile. Aborting.\n\nError: {err}");
+            exit(EXIT_ERR)
+        }
+    }
+}
+
+fn remove_lockfile(lockfile: &PathBuf) -> bool {
+    if let Err(err) = std::fs::remove_file(lockfile) {
+        eprintln!(
+            "Cannot remove lockfile. Please remove '{:#?}' manually.\n\nError: {err}",
+            lockfile
+        );
+        false
+    } else {
+        true
+    }
 }
 
 fn continuously_integrate(

@@ -14,7 +14,7 @@ pub fn global_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> 
         layouter
             .line("Using the '--project' flag is safe in all circumstances.")
             .blank_line();
-        layouter.line("Passing this flag into 'argos' itself (e.g. 'argos -p ProjectName')is a shortcut for 'argos config -p ProjectName'. All other 'argos' output will be omitted.").blank_line();
+        layouter.line("Passing this flag into 'argos' itself (e.g. 'argos -p ProjectName') is a shortcut for 'argos config -p ProjectName'.\nAll other 'argos' output will be omitted.").blank_line();
         layouter
             .line("Subcommand specific behaviour:")
             .indented(|ind| {
@@ -27,7 +27,7 @@ pub fn global_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> 
                         .list_member("'deps': Ignores passed in projects.")
                         .list_member("'logs': Ignores passed in projects.");
                     })
-                ;});
+                ;}).blank_line().line("Passing in several projects can be done one of two ways:").list(|list|{list.list_member("'argos -p Project1 -p Project2'").list_member("'argos -p Project1 Project2'");});
         layouter.render(thoth).expect("Must be valid")
     };
     vec![

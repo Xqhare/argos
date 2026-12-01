@@ -1,16 +1,18 @@
-use std::rc::Rc;
+use std::{process::exit, rc::Rc};
 
 use eshu::{Cli, CliBuilder};
 use horae::Utc;
+use nabu::Array;
 
 use crate::{
     cli::{
-        clean::Clean,
-        flags::globals::global_flags,
+        clean::{Clean, cli_clean},
+        flags::globals::{get_projects, global_flags},
         run::{Run, cli_run},
     },
     env::Environment,
-    error::ArgosResult,
+    error::{ArgosResult, exit_codes::EXIT_ERR},
+    make_repo_list, remove_lockfile, write_lockfile,
 };
 
 mod clean;
@@ -23,10 +25,18 @@ mod run;
 
 pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
     let cli = make_cli(env)?.parse();
+    write_lockfile(&env.lockfile);
     if cli.is_subcommand_entered("run") {
-        cli_run(&cli, env);
+        let run_cli = cli.get_subcommand_cli("run").expect("Must exists");
+        cli_run(&run_cli, env);
     }
-    if cli.is_subcommand_entered("clean") {}
+    if cli.is_subcommand_entered("clean") {
+        let clean_cli = cli.get_subcommand_cli("clean").expect("Must exists");
+        cli_clean(&clean_cli, env);
+    }
+    if !remove_lockfile(&env.lockfile) {
+        exit(EXIT_ERR)
+    }
     Ok(())
 }
 fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
@@ -41,7 +51,7 @@ fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
         .render(&thoth)
         .expect("Invalid text");
     layouter.clear();
-    Ok(Cli::new("argos")
+    Ok(Cli::new("Argos")
         .with_author_and_publish_date(
             env!("CARGO_PKG_AUTHORS").to_string(),
             Utc::now().to_rfc3339(), // Technically 'compile date'
@@ -52,6 +62,24 @@ fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
         .without_auto_execution()
         .add_command(Rc::new(Run::new(env)))
         .add_command(Rc::new(Clean::new(env))))
+}
+
+/// Returns the projects passed in via the '--project' flag.
+///
+/// If the flag is not used, returns the projects from the 'repo_list'
+fn get_repo_list_or_projects<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> Array {
+    let supplied = get_projects(cli, env);
+    if supplied.is_empty() {
+        match make_repo_list(env) {
+            Ok(list) => list,
+            Err(err) => {
+                eprintln!("Cannot create repo list.\n\nError: '{err}'");
+                exit(EXIT_ERR)
+            }
+        }
+    } else {
+        supplied
+    }
 }
 
 #[test]
