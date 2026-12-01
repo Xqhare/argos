@@ -104,6 +104,10 @@ Clears `cargo_cache`
 
 Deletes the docker images only
 
+After looking into how I had actually set it up; All dockerfiles that are not the default one are user provided in the git repos. I only cache them in ram - No disk cache to clean.
+
+Cleaning docker images is thus already an inherent part of '--repos'.
+
 ##### --history
 
 Clears `repo_tracking` subdirs

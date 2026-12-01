@@ -38,13 +38,6 @@ pub fn clean_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
             .expect("Invalid construction"),
     );
     out.push(
-        CliFlag::new("docker-images")
-            .with_short_about("Clears all docker images.")
-            .with_long_about("Useful to force argos to reconstruct docker images.")
-            .build()
-            .expect("Invalid construction"),
-    );
-    out.push(
         CliFlag::new("history")
             .with_short_about("Clears the 'repo_tracking/' sub directories.")
             .with_long_about("This clears all previous run history.")

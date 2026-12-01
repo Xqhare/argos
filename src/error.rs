@@ -23,6 +23,7 @@ pub enum ArgosError {
     IntegrateRepo(String),
     IntegrateRepoTest(String),
     IntegrateRepoLicense(String),
+    Clean(String),
     Json(String),
     Git(String),
     XffValue(String),
@@ -36,6 +37,7 @@ impl std::fmt::Display for ArgosError {
             ArgosError::SetupProcess(e) => write!(f, "Setup Process Error: {e}"),
             ArgosError::SetupRepoConfig(e) => write!(f, "Setup Repo Config Error: {e}"),
             ArgosError::IntegrateRepo(e) => write!(f, "Integrate Repo Error: {e}"),
+            ArgosError::Clean(e) => write!(f, "Cleaning Error: {e}"),
             ArgosError::IntegrateRepoTest(e) => write!(f, "Integrate Repo Test Error: {e}"),
             ArgosError::IntegrateRepoLicense(e) => {
                 write!(f, "Integrate Repo License Error: {e}")

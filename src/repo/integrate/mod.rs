@@ -554,6 +554,7 @@ mod tests {
             argos_root_path: root.to_path_buf(),
             repo_list_path: root.join("repo_list.json"),
             argos_repo_tracking_path: root.join("repo_tracking"),
+            argos_cargo_cache_path: root.join("cargo_cache"),
             argos_cargo_registry_path: root.join("cargo_cache/registry"),
             argos_cargo_git_path: root.join("cargo_cache/git"),
             default_dockerfile_path,
