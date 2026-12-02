@@ -27,7 +27,7 @@ pub fn global_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> 
                     .list_member(
                         "'config': Attempts to add the passed in projects to the tracking list.",
                     )
-                    .list_member("'deps': Ignores passed in projects.")
+                    .list_member("'deps': Shows dependency status for passed in projects only.")
                     .list_member("'logs': Ignores passed in projects.");
                 });
             })
