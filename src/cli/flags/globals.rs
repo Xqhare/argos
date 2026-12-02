@@ -19,15 +19,24 @@ pub fn global_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> 
             .line("Subcommand specific behaviour:")
             .indented(|ind| {
                 ind.list(|list| {
-                    list
-                        .list_member("'run': Runs the passed in projects through their configured CI pipeline.")
-                        .list_member("'clean': Cleans data impacting the passed in projects.")
-                        .list_member("'status': Prints status information for the passed in projects.")
-                        .list_member("'config': Checks if the passed in projects are tracked (see 'config' subcommand).")
-                        .list_member("'deps': Ignores passed in projects.")
-                        .list_member("'logs': Ignores passed in projects.");
-                    })
-                ;}).blank_line().line("Passing in several projects can be done one of two ways:").list(|list|{list.list_member("'argos -p Project1 -p Project2'").list_member("'argos -p Project1 Project2'");});
+                    list.list_member(
+                        "'run': Runs the passed in projects through their configured CI pipeline.",
+                    )
+                    .list_member("'clean': Cleans data impacting the passed in projects.")
+                    .list_member("'status': Prints status information for the passed in projects.")
+                    .list_member(
+                        "'config': Attempts to add the passed in projects to the tracking list.",
+                    )
+                    .list_member("'deps': Ignores passed in projects.")
+                    .list_member("'logs': Ignores passed in projects.");
+                });
+            })
+            .blank_line()
+            .line("Passing in several projects can be done one of two ways:")
+            .list(|list| {
+                list.list_member("'argos -p Project1 -p Project2'")
+                    .list_member("'argos -p Project1 Project2'");
+            });
         layouter.render(thoth).expect("Must be valid")
     };
     vec![

@@ -7,6 +7,7 @@ use nabu::Array;
 use crate::{
     cli::{
         clean::{Clean, cli_clean},
+        config::{Config, cli_config},
         flags::globals::{get_projects, global_flags},
         run::{Run, cli_run},
     },
@@ -16,8 +17,8 @@ use crate::{
 };
 
 mod clean;
+mod config;
 mod flags;
-// mod config;
 // mod deps;
 // mod logs;
 mod run;
@@ -29,10 +30,12 @@ pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
     if cli.is_subcommand_entered("run") {
         let run_cli = cli.get_subcommand_cli("run").expect("Must exists");
         cli_run(&run_cli, env);
-    }
-    if cli.is_subcommand_entered("clean") {
+    } else if cli.is_subcommand_entered("clean") {
         let clean_cli = cli.get_subcommand_cli("clean").expect("Must exists");
         cli_clean(&clean_cli, env);
+    } else if cli.is_subcommand_entered("config") {
+        let config_cli = cli.get_subcommand_cli("clean").expect("Must exists");
+        cli_config(&config_cli, env);
     }
     if !remove_lockfile(&env.lockfile) {
         exit(EXIT_ERR)
@@ -61,9 +64,15 @@ fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
         .with_global_flags(global_flags(layouter, thoth))
         .without_auto_execution()
         .add_command(Rc::new(Run::new(env)))
+        .add_command(Rc::new(Config::new(env)))
         .add_command(Rc::new(Clean::new(env))))
 }
 
+fn eprint_and_exit(msg: String, env: &Environment) {
+    eprintln!("{msg}");
+    let _ = remove_lockfile(&env.lockfile);
+    exit(EXIT_ERR)
+}
 /// Returns the projects passed in via the '--project' flag.
 ///
 /// If the flag is not used, returns the projects from the 'repo_list'

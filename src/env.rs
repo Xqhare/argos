@@ -2,7 +2,10 @@ use std::collections::HashSet;
 use std::fs::create_dir_all;
 use std::path::PathBuf;
 
-use crate::error::{ArgosError, ArgosResult};
+use crate::{
+    error::{ArgosError, ArgosResult},
+    utils::validate_git_root,
+};
 use areia::BaseDirs;
 use athena::text_layouter::TextLayouter;
 use eshu::MAX_HELP_TEXT_WIDTH;
@@ -26,7 +29,18 @@ pub struct RepoEnvironment {
 
 impl RepoEnvironment {
     pub fn new(repo: &str, env: &Environment) -> ArgosResult<RepoEnvironment> {
-        let repo_git_url = format!("{}{}.git", env.git_root_url, repo);
+        let repo_git_url = if validate_git_root(&env.git_root_url) {
+            if env.git_root_url.ends_with('/') {
+                format!("{}{}.git", env.git_root_url, repo)
+            } else {
+                format!("{}/{}.git", env.git_root_url, repo)
+            }
+        } else {
+            return Err(ArgosError::Environment(format!(
+                "Provided url invalid.\nSupported formats:\n- ssh://\n- https://\n- http://\n- user@host:\n\nGot: '{}'",
+                env.git_root_url
+            )));
+        };
         let repo_path = env.argos_root_path.join(repo);
         let repo_tracking_xff = env.argos_repo_tracking_path.join(format!("{repo}.xff"));
         let repo_tracking_json = env.argos_repo_tracking_path.join(format!("{repo}.json"));

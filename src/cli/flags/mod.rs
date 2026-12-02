@@ -4,6 +4,38 @@ use thoth::Thoth;
 
 pub mod globals;
 
+pub fn config_flags() -> Vec<CliFlag> {
+    let mut out: Vec<CliFlag> = Vec::with_capacity(8);
+    out.push(
+        CliFlag::new("track")
+            .with_short_about("Add project[s] to the tracker.")
+            .with_long_about(
+                "This adds the specified project[s] to be integrated when using 'argos run'.\n\nYou can use 'argos config --track Project1 Project2' to track several projects at once.",
+            )
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out.push(
+        CliFlag::new("untrack")
+            .with_short_about("Remove project[s] to the tracker.")
+            .with_long_about(
+                "By removing the project[s] from the tracker, you do not delete the already cached data for them.\nTo remove that data, refer to the 'clean' subcommand.\n\nYou can use 'argos config --untrack Project1 Project2' to untrack several projects at once.",
+            )
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out.push(
+        CliFlag::new("git-root")
+            .with_short_about("Update the git-root.")
+            .with_long_about("A must use for anyone who isn't me (as the hard coded default is my personal git server.).\n\nSupported formats:\n- ssh://\n- https://\n- http://\n- user@host:\n\n")
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out
+}
 pub fn clean_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
     let mut out: Vec<CliFlag> = Vec::with_capacity(8);
     out.push(

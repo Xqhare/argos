@@ -153,6 +153,26 @@ pub fn get_dir_size(path: &std::path::Path) -> std::io::Result<u64> {
     Ok(size)
 }
 
+pub fn validate_git_root(root: &str) -> bool {
+    let is_user_at_host = {
+        let mut tmp_iter = root.split(':');
+        if let Some(split) = tmp_iter.next() {
+            if split.contains('@') { true } else { false }
+        } else {
+            false
+        }
+    };
+    if root.starts_with("ssh://")
+        || root.starts_with("https://")
+        || root.starts_with("http://")
+        || is_user_at_host
+    {
+        true
+    } else {
+        false
+    }
+}
+
 pub fn read_all_succeeded(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
     nabu::serde::read(&repo_env.repo_tracking_xff)
         .map_err(|err| ArgosError::Xff(err.to_string()))?

@@ -175,6 +175,7 @@ impl Run {
 }
 
 fn make_about(layouter: &mut TextLayouter, thoth: &Thoth) -> String {
+    layouter.clear();
     layouter
         .line("This command is the only way to start any run of the CI pipeline.")
         .line("It is used for manual and automatic execution.")

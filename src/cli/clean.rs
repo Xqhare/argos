@@ -11,12 +11,9 @@ use nabu::Array;
 use thoth::Thoth;
 
 use crate::{
-    cli::{flags::clean_flags, get_repo_list_or_projects},
+    cli::{eprint_and_exit, flags::clean_flags, get_repo_list_or_projects},
     env::{Environment, RepoEnvironment},
-    error::{
-        ArgosError, ArgosResult,
-        exit_codes::{EXIT_ERR, EXIT_USAGE},
-    },
+    error::{ArgosError, ArgosResult, exit_codes::EXIT_USAGE},
     remove_lockfile,
 };
 
@@ -175,12 +172,6 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
         println!("{text}");
     }
-}
-
-fn eprint_and_exit(msg: String, env: &Environment) {
-    eprintln!("{msg}");
-    let _ = remove_lockfile(&env.lockfile);
-    exit(EXIT_ERR)
 }
 
 fn build_deletion_report(
@@ -346,7 +337,7 @@ impl Clean {
                 .blank_line()
                 .line("This is most useful when dealing with flaky repos or if you need to clean up failed runs manually.")
                 .blank_line()
-                .line("Please note this will delete data without any in-built way of recovering that data.")
+                .line("Please note this will delete data without any built-in way of recovering that data.")
                 .render(&env.thoth)
                 .expect("Invalid utf")
         };
