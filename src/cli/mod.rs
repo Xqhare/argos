@@ -8,6 +8,7 @@ use crate::{
     cli::{
         clean::{Clean, cli_clean},
         config::{Config, cli_config},
+        deps::{Deps, cli_deps},
         flags::globals::{get_projects, global_flags},
         run::{Run, cli_run},
     },
@@ -18,8 +19,8 @@ use crate::{
 
 mod clean;
 mod config;
+mod deps;
 mod flags;
-// mod deps;
 // mod logs;
 mod run;
 // mod status;
@@ -27,15 +28,14 @@ mod run;
 pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
     let cli = make_cli(env)?.parse();
     write_lockfile(&env.lockfile);
-    if cli.is_subcommand_entered("run") {
-        let run_cli = cli.get_subcommand_cli("run").expect("Must exists");
-        cli_run(&run_cli, env);
-    } else if cli.is_subcommand_entered("clean") {
-        let clean_cli = cli.get_subcommand_cli("clean").expect("Must exists");
-        cli_clean(&clean_cli, env);
-    } else if cli.is_subcommand_entered("config") {
-        let config_cli = cli.get_subcommand_cli("clean").expect("Must exists");
-        cli_config(&config_cli, env);
+    if let Some(inner_cli) = cli.get_subcommand_cli("run") {
+        cli_run(&inner_cli, env);
+    } else if let Some(inner_cli) = cli.get_subcommand_cli("clean") {
+        cli_clean(&inner_cli, env);
+    } else if let Some(inner_cli) = cli.get_subcommand_cli("config") {
+        cli_config(&inner_cli, env);
+    } else if let Some(inner_cli) = cli.get_subcommand_cli("deps") {
+        cli_deps(&inner_cli, env);
     }
     if !remove_lockfile(&env.lockfile) {
         exit(EXIT_ERR)
@@ -65,7 +65,8 @@ fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
         .without_auto_execution()
         .add_command(Rc::new(Run::new(env)))
         .add_command(Rc::new(Config::new(env)))
-        .add_command(Rc::new(Clean::new(env))))
+        .add_command(Rc::new(Clean::new(env)))
+        .add_command(Rc::new(Deps::new(env))))
 }
 
 fn eprint_and_exit(msg: String, env: &Environment) {

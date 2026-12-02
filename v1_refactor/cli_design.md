@@ -300,6 +300,18 @@ $ argos deps
 
 ```
 
+#### Flags
+
+##### --missing
+
+Prints only dependencies that are NOT tracked.
+
 ### Logs (e.g. argos logs -n 50 / argos logs --full)
 
 Thin wrapper around journalctl -u argos.service so you don't have to remember the systemd flags when checking why a scheduled run failed.
+
+Full output is default.
+
+#### Flags
+
+##### --line-number / -n VALUE

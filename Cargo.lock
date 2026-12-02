@@ -35,7 +35,7 @@ dependencies = [
 [[package]]
 name = "athena"
 version = "2.2.1"
-source = "git+https://github.com/xqhare/athena#8a56412034238329af4fb1b6326668efeb1a8eab"
+source = "git+https://github.com/xqhare/athena#83dffc5a3d16e62a8f11990b8b75749fd8900074"
 dependencies = [
  "aequa",
  "libc",

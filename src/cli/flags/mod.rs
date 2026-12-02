@@ -4,6 +4,26 @@ use thoth::Thoth;
 
 pub mod globals;
 
+pub fn deps_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
+    let mut out: Vec<CliFlag> = Vec::with_capacity(8);
+    let missing_about = {
+        layouter.clear();
+        layouter
+            .line("Limits the output to only contain dependencies not currently tracked by Argos.")
+            .blank_line()
+            .line("Can be used together with '--project Project1' to limit the output further.");
+        layouter.render(thoth).expect("Invalid utf")
+    };
+    out.push(
+        CliFlag::new("missing")
+            .with_short_about("Print dependencies not tracked by argos.")
+            .with_long_about(missing_about)
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out
+}
 pub fn config_flags() -> Vec<CliFlag> {
     let mut out: Vec<CliFlag> = Vec::with_capacity(8);
     out.push(

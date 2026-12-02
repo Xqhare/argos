@@ -150,7 +150,7 @@ impl Environment {
             })?;
         }
 
-        let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH);
         layouter.reserve(32);
         let thoth = Thoth::new()
             .map_err(|err| ArgosError::SetupProcess(format!("Cannot initalise 'Thoth': {err}")))?;

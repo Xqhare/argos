@@ -42,8 +42,7 @@ pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
                 env,
             );
         }
-    }
-    if cli.is_flag_entered("untrack") {
+    } else if cli.is_flag_entered("untrack") {
         let names = cli.get_flag_store("untrack").expect("required Store");
         let mut list = match mawu::read::json(&env.repo_list_path) {
             Ok(list) => list,
@@ -75,8 +74,7 @@ pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
                 env,
             );
         }
-    }
-    if cli.is_flag_entered("git-root") {
+    } else if cli.is_flag_entered("git-root") {
         let names = cli.get_flag_store("git-root").expect("required Store");
         let mut list = match mawu::read::json(&env.repo_list_path) {
             Ok(list) => list,
@@ -106,6 +104,8 @@ pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
                 env,
             );
         }
+    } else {
+        cli.print_help();
     }
 }
 pub struct Config {
