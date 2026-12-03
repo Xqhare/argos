@@ -3,7 +3,27 @@ use eshu::{CliFlag, StoreSyntax, StoreType};
 use thoth::Thoth;
 
 pub mod globals;
-
+pub fn logs_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
+    let mut out: Vec<CliFlag> = Vec::with_capacity(8);
+    let missing_about = {
+        layouter.clear();
+        layouter
+            .line("Limits the output to the set amount of lines.")
+            .line("Values must be numeric and bigger than 0.")
+            .render(thoth)
+            .expect("Invalid utf")
+    };
+    out.push(
+        CliFlag::new("line-number")
+            .with_flag_char('n')
+            .with_short_about("Limit the amount of logs that are displayed.")
+            .with_long_about(missing_about)
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out
+}
 pub fn deps_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
     let mut out: Vec<CliFlag> = Vec::with_capacity(8);
     let missing_about = {
@@ -18,7 +38,6 @@ pub fn deps_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
         CliFlag::new("missing")
             .with_short_about("Print dependencies not tracked by argos.")
             .with_long_about(missing_about)
-            .with_required_store(StoreType::Value, StoreSyntax::Detached)
             .build()
             .expect("Invalid construction"),
     );
