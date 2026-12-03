@@ -141,10 +141,15 @@ A quick and dirty look at whats going on:
 $ argos status
 
 Server: [ServerStatus]
+    Last run: YYYY-MM-DDTHH:MM:SSZ
 Git Root: [URI]
 Tracking: 42 repositories
 
-Passing: 20 | Failing: 15 | Skipped: 7
+Passing: 20 | Failing: 15 | Skipped: 5 | Never run: 2
+
+[Each repo tracked via repo_list]:
+Passing: [True | False]
+Each fail as a list
 
 ```
 
@@ -177,35 +182,11 @@ query `systemctl show argos.timer -p NextElapseUSecRealtime` to display when the
 
 ##### Flags
 
-###### --full
-
-```bash
-
-$ argos status --full
-
-Server: [ServerStatus]
-Git Root: [URI]
-Tracking: 42 repositories
-Last run: YYYY-MM-DDTHH:MM:SSZ
-
-Passing: 20 | Failing: 15 | Skipped: 5 | Never run: 2
-
-[Each repo tracked via repo_list]:
-Passing: [True | False]
-[if not passing]:
-Each fail as a list
-
-```
-
 ###### --failing
-
-Uses `--full` output, if that flag is present or not.
 
 Print status only for projects with failing passes.
 
 ###### --file
-
-Uses `--full` output, if that flag is present or not.
 
 All output is recorded into a single file.
 
@@ -221,8 +202,6 @@ Filetype detection by passed in file extension.
 Overwritten if `--format` is used.
 
 ###### --directory
-
-Uses `--full` output, if that flag is present or not.
 
 All output is recorded into a single directory with one file per tracked repo and one general file (the short status output).
 

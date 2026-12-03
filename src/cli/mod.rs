@@ -24,7 +24,7 @@ mod deps;
 mod flags;
 mod logs;
 mod run;
-// mod status;
+mod status;
 
 pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
     let cli = make_cli(env)?.parse();

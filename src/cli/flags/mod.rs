@@ -3,6 +3,124 @@ use eshu::{CliFlag, StoreSyntax, StoreType};
 use thoth::Thoth;
 
 pub mod globals;
+pub fn status_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
+    let mut out: Vec<CliFlag> = Vec::with_capacity(8);
+    let file_about = {
+        layouter.clear();
+        layouter
+            .line("Cannot be used together with `--directory`.")
+            .line("Filetype detection by passed in file extension. You can overwrite it with '--format'.")
+            .line("The passed in path has to be a valid filepath with an extension. If the file exists, it will be overwritten.")
+            .blank_line()
+            .header("Supported filetypes:")
+            .list(|list| {
+                list.list_member(".txt")
+                    .list_member(".md")
+                    .list_member(".toml")
+                    .list_member(".json")
+                    .list_member(".csv")
+                    .list_member(".xff");
+            })
+            .render(thoth)
+            .expect("Invalid utf")
+    };
+    let dir_about = {
+        layouter.clear();
+        layouter
+            .line("Cannot be used together with `--file`.")
+            .line("Defaults to generating '.md' files. You can overwrite it with '--format'.")
+            .line("The passed in path has to be a valid path without an extension. If the directory exists, the generated files will be placed inside.")
+            .render(thoth)
+            .expect("Invalid utf")
+    };
+    let fmt_about = {
+        layouter.clear();
+        layouter
+            .header("Supported filetypes:")
+            .list(|list| {
+                list.list_member(".txt: '--format txt'")
+                    .list_member(".md: '--format md'")
+                    .list_member(".toml: '--format toml'")
+                    .list_member(".json: '--format json'")
+                    .list_member(".csv: '--format csv'")
+                    .list_member(".xff: '--format xff'");
+            })
+            .render(thoth)
+            .expect("Invalid utf")
+    };
+    let his_about = {
+        layouter.clear();
+        layouter
+            .line("By default 'status' only shows the most recent run of any project.")
+            .line("You can show up to the last 100 runs of any project (if it was run for long enough to accumilate 100 runs of course).")
+            .line("Consider using '--project' to limit the output.")
+            .render(thoth)
+            .expect("Invalid utf")
+    };
+    out.push(
+        CliFlag::new("failing")
+            .with_flag_char('f')
+            .with_short_about(
+                "Limits output to status information for projects with failing integration runs.",
+            )
+            .with_long_about("")
+            .build()
+            .expect("Invalid construction"),
+    );
+    out.push(
+        CliFlag::new("file")
+            .with_short_about("Record all output into a single file.")
+            .with_long_about(file_about)
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out.push(
+        CliFlag::new("directory")
+            .with_short_about("All output is recorded into a single directory.")
+            .with_long_about(dir_about)
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out.push(
+        CliFlag::new("full")
+            .with_short_about("Adds status output for each project.")
+            .with_long_about("Irrelevant if using '--history', '--failing' or '--check'.")
+            .build()
+            .expect("Invalid construction"),
+    );
+    out.push(
+        CliFlag::new("format")
+            .with_flag_char('F')
+            .with_short_about("Overwrite the file format for both `--file` and `--directory`.")
+            .with_long_about(fmt_about)
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out.push(
+        CliFlag::new("history")
+            .with_short_about("Show a timeline of past runs.")
+            .with_long_about(his_about)
+            .with_required_store(StoreType::Value, StoreSyntax::Detached)
+            .build()
+            .expect("Invalid construction"),
+    );
+    out.push(
+        CliFlag::new("check")
+            .with_flag_char('c')
+            .with_short_about(
+                "Exits 0 if all tracked repos pass (and service isn't failed), 1 otherwise.",
+            )
+            .with_long_about(
+                "Useful for querying argos for health checks, system monitors or similar.",
+            )
+            .build()
+            .expect("Invalid construction"),
+    );
+    out
+}
 pub fn logs_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
     let mut out: Vec<CliFlag> = Vec::with_capacity(8);
     let missing_about = {
