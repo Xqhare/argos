@@ -6,36 +6,26 @@ use nabu::Array;
 use thoth::Thoth;
 
 use crate::{
-    cli::{eprint_and_exit, flags::deps_flags, get_repo_list_or_projects},
+    cli::{flags::deps_flags, get_repo_list_or_projects},
     env::{Environment, RepoEnvironment},
     error::ArgosResult,
     read_repo_list,
     utils::sort_repo_list,
 };
 
-pub fn cli_deps<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
-    let projects = get_repo_list_or_projects(cli, env);
-    let kahns = match sort_repo_list(&projects, env) {
-        Ok(kahn) => kahn,
-        Err(err) => {
-            eprint_and_exit(format!("Cannot sort projects.\nError: '{err:#?}'"), env);
-            unreachable!("above fn exits")
-        }
-    };
-    let buckets = match make_all_buckets(&kahns, env) {
-        Ok(buckets) => buckets,
-        Err(err) => {
-            eprint_and_exit(format!("Cannot make buckets.\nError: '{err:#?}'"), env);
-            unreachable!("above fn exits")
-        }
-    };
-    let missing_only = cli.is_flag_entered("missing");
-    match make_final_output(buckets, env, missing_only) {
-        Ok(out) => println!("{out}"),
-        Err(err) => {
-            eprint_and_exit(format!("Cannot generate output.\nError: '{err:#?}'"), env);
-        }
-    }
+pub fn cli_deps<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
+    println!(
+        "{}",
+        make_final_output(
+            make_all_buckets(
+                &sort_repo_list(&get_repo_list_or_projects(cli, env), env)?,
+                env
+            )?,
+            env,
+            cli.is_flag_entered("missing")
+        )?
+    );
+    Ok(())
 }
 
 fn make_final_output(

@@ -1,5 +1,5 @@
 use std::{
-    fs::{self, File, remove_dir_all},
+    fs::{self, File, remove_dir_all, remove_file},
     io::stdin,
     path::PathBuf,
     process::exit,
@@ -11,7 +11,7 @@ use nabu::Array;
 use thoth::Thoth;
 
 use crate::{
-    cli::{eprint_and_exit, flags::clean_flags, get_repo_list_or_projects},
+    cli::{flags::clean_flags, get_repo_list_or_projects},
     env::{Environment, RepoEnvironment},
     error::{ArgosError, ArgosResult, exit_codes::EXIT_USAGE},
     remove_lockfile,
@@ -64,7 +64,7 @@ impl CleanFlags {
     }
 }
 
-pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
+pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
     let projects = get_repo_list_or_projects(cli, env);
     let clean_flags = CleanFlags::new(cli);
     let dry_run = cli.is_flag_entered("dry-run");
@@ -76,7 +76,7 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         );
         println!();
         cli.print_help();
-        return;
+        return Ok(());
     }
     let (mut dry, do_dry) = {
         if dry_run {
@@ -85,25 +85,7 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
             (Vec::with_capacity(0), false)
         }
     };
-    let list = match gather_project_files(&projects, env) {
-        Ok(files) => match make_deletion_list(env, &files, &clean_flags) {
-            Ok(list) => list,
-            Err(err) => {
-                eprint_and_exit(
-                    format!("Cannot gather needed project files.\nError: '{err:#?}'"),
-                    env,
-                );
-                unreachable!("Previous fn exits")
-            }
-        },
-        Err(err) => {
-            eprint_and_exit(
-                format!("Cannot gather needed project files.\nError: '{err:#?}'"),
-                env,
-            );
-            unreachable!("Previous fn exits")
-        }
-    };
+    let list = make_deletion_list(env, &gather_project_files(&projects, env)?, &clean_flags)?;
     let del_rep = build_deletion_report(&list, &mut env.layouter, &env.thoth);
     if do_dry {
         dry.push(del_rep);
@@ -117,43 +99,32 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
     }
     if !dry_run && !yes_overwrite {
         if !get_user_confirmation() {
-            return;
+            return Ok(());
         }
     }
     if !do_dry {
         for project in list {
             for file in &project.1 {
-                let fd = match File::open(file.0.clone()) {
-                    Ok(fd) => fd,
-                    Err(err) => {
-                        eprint_and_exit(format!("Cannot get file handle.\nError: '{err:#?}'"), env);
-                        unreachable!("Previous fn exits")
-                    }
-                };
-                let meta = match fd.metadata() {
-                    Ok(meta) => meta,
-                    Err(err) => {
-                        eprint_and_exit(format!("Cannot get file handle.\nError: '{err:#?}'"), env);
-                        unreachable!("Previous fn exits")
-                    }
-                };
+                let fd = File::open(file.0.clone()).map_err(|err| {
+                    ArgosError::Cli(format!("Cannot get file handle.\nError: '{err:#?}'"))
+                })?;
+                let meta = fd.metadata().map_err(|err| {
+                    ArgosError::Cli(format!("Cannot get file handle.\nError: '{err:#?}'"))
+                })?;
                 if meta.is_dir() {
-                    if let Err(err) = remove_dir_all(file.0.clone()) {
-                        eprint_and_exit(
-                            format!(
-                                "Cannot delete directory '{:#?}'.\nError: '{err:#?}'",
-                                file.0
-                            ),
-                            env,
-                        );
-                    }
+                    remove_dir_all(file.0.clone()).map_err(|err| {
+                        ArgosError::Cli(format!(
+                            "Cannot delete directory '{:#?}'.\nError: '{err:#?}'",
+                            file.0
+                        ))
+                    })?;
                 } else if meta.is_file() {
-                    if let Err(err) = remove_dir_all(file.0.clone()) {
-                        eprint_and_exit(
-                            format!("Cannot delete file '{:#?}'.\nError: '{err:#?}'", file.0),
-                            env,
-                        );
-                    }
+                    remove_file(file.0.clone()).map_err(|err| {
+                        ArgosError::Cli(format!(
+                            "Cannot delete file '{:#?}'.\nError: '{err:#?}'",
+                            file.0
+                        ))
+                    })?;
                 }
             }
         }
@@ -172,6 +143,7 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
         println!("{text}");
     }
+    Ok(())
 }
 
 fn build_deletion_report(

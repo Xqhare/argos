@@ -3,41 +3,29 @@ use eshu::{CliCommand, CliFlag};
 use thoth::Thoth;
 
 use crate::{
-    cli::{eprint_and_exit, flags::logs_flags},
+    cli::flags::logs_flags,
     env::Environment,
     error::{ArgosError, ArgosResult},
 };
 
-pub fn cli_logs<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
+pub fn cli_logs<'c>(cli: &eshu::Cli<'c>) -> ArgosResult<()> {
     let entry_amount = {
         if let Some(store) = cli.get_flag_store("line-number")
             && let Some(ary) = store.as_value()
             && !ary.is_empty()
         {
-            match ary[0].parse::<usize>() {
-                Ok(res) => res,
-                Err(err) => {
-                    eprint_and_exit(
-                        format!(
-                            "Cannot parse '{}' into a positive integer.\nError: '{err:#?}'",
-                            ary[0]
-                        ),
-                        env,
-                    );
-                    unreachable!("above fn exits")
-                }
-            }
+            ary[0].parse::<usize>().map_err(|err| {
+                ArgosError::Cli(format!(
+                    "Cannot parse '{}' into a positive integer.\nError: '{err:#?}'",
+                    ary[0]
+                ))
+            })?
         } else {
             10
         }
     };
-    match exec(entry_amount) {
-        Ok(out) => println!("{out}"),
-        Err(err) => {
-            eprint_and_exit(format!("Cannot execute.\nError: '{err:#?}'"), env);
-            unreachable!("above fn exits")
-        }
-    };
+    println!("{}", exec(entry_amount)?);
+    Ok(())
 }
 
 fn exec(entry_amount: usize) -> ArgosResult<String> {

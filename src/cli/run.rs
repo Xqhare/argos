@@ -11,21 +11,18 @@ use crate::{
     cli::{flags::run_flags, get_repo_list_or_projects},
     continuously_integrate,
     env::Environment,
-    error::{
-        ArgosError, ArgosResult,
-        exit_codes::{EXIT_ERR, EXIT_USAGE},
-    },
+    error::{ArgosError, ArgosResult, exit_codes::EXIT_USAGE},
     remove_lockfile,
 };
 
-pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
+pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
     let projects = get_repo_list_or_projects(cli, env);
     if cli.is_flag_entered("idle") {
-        if let Err(err) = setup_process() {
-            eprintln!("Cannot setup process with 'IDLE' scheduler.\n\nError: '{err}'");
-            remove_lockfile(&env.lockfile);
-            exit(EXIT_ERR)
-        }
+        setup_process().map_err(|err| {
+            ArgosError::Cli(format!(
+                "Cannot setup process with 'IDLE' scheduler.\n\nError: '{err}'"
+            ))
+        })?;
     }
     let skip_unchanged = cli.is_flag_entered("skip-unchanged");
 
@@ -38,7 +35,7 @@ pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
     };
     let no_commit = cli.is_flag_entered("no-commit");
     let steps = get_steps(cli, env);
-    if let Err(err) = continuously_integrate(
+    continuously_integrate(
         env,
         projects,
         skip_unchanged,
@@ -46,11 +43,7 @@ pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         &steps,
         do_dry,
         &mut dry,
-    ) {
-        eprintln!("Error during integration.\n\nError: '{err}'");
-        remove_lockfile(&env.lockfile);
-        exit(EXIT_ERR)
-    }
+    )?;
     if do_dry {
         let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
         dry_run_layouter.reserve(dry.len() + 5);
@@ -65,8 +58,9 @@ pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
         }
         let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
         println!("{text}");
-        return;
+        return Ok(());
     }
+    Ok(())
 }
 
 fn setup_process() -> ArgosResult<()> {

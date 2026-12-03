@@ -14,7 +14,9 @@ pub fn global_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> 
         layouter
             .line("Using the '--project' flag is safe in all circumstances.")
             .blank_line();
-        layouter.line("Passing this flag into 'argos' itself (e.g. 'argos -p ProjectName') is a shortcut for 'argos config -p ProjectName'.\nAll other 'argos' output will be omitted.").blank_line();
+        layouter
+            .line("Passing this flag into 'argos' itself (e.g. 'argos -p ProjectName') is ignored.")
+            .blank_line();
         layouter
             .line("Subcommand specific behaviour:")
             .indented(|ind| {
@@ -25,7 +27,7 @@ pub fn global_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> 
                     .list_member("'clean': Cleans data impacting the passed in projects.")
                     .list_member("'status': Prints status information for the passed in projects.")
                     .list_member(
-                        "'config': Attempts to add the passed in projects to the tracking list.",
+                        "'config': Ignores passed in projects via --project. Use 'config --track Project' instead.",
                     )
                     .list_member("'deps': Shows dependency status for passed in projects only.")
                     .list_member("'logs': Ignores passed in projects.");

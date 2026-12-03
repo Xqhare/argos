@@ -5,108 +5,69 @@ use nabu::xff;
 use thoth::Thoth;
 
 use crate::{
-    cli::{eprint_and_exit, flags::config_flags},
+    cli::flags::config_flags,
     env::Environment,
+    error::{ArgosError, ArgosResult},
 };
 
-pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) {
-    if cli.is_flag_entered("track") {
-        let names = cli.get_flag_store("track").expect("required Store");
-        let mut list = match mawu::read::json(&env.repo_list_path) {
-            Ok(list) => list,
-            Err(err) => {
-                eprint_and_exit(
-                    format!("Cannot gather needed project files.\nError: '{err:#?}'"),
-                    env,
-                );
-                unreachable!("Previous fn exits")
-            }
-        };
+pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
+    let mut list = mawu::read::json(&env.repo_list_path)?;
+
+    if cli.is_flag_entered("track") || cli.is_flag_entered("untrack") {
         if let Some(obj) = list.as_object_mut()
             && let Some(repos) = obj.get_mut("repos")
             && let Some(repos) = repos.as_array_mut()
-            && let Some(names) = names.as_value()
         {
-            for name in names {
-                let name = xff!(name);
-                if !repos.contains(&name) {
-                    repos.push(name);
-                } else {
-                    println!("{name} already tracked. Skipping & continuing.")
+            if let Some(to_track) = cli.get_flag_store("track") {
+                for name in to_track
+                    .as_value()
+                    .expect("Value is required and must exist")
+                {
+                    let name = xff!(name);
+                    if !repos.contains(&name) {
+                        repos.push(name);
+                    } else {
+                        println!("{name} already tracked. Skipping & continuing.")
+                    }
+                }
+            }
+            if let Some(to_untrack) = cli.get_flag_store("untrack") {
+                for name in to_untrack.as_value().expect("Value must exist") {
+                    let name = xff!(name);
+                    if repos.contains(&name) {
+                        if let Some(idx) = repos.iter().position(|repo| repo == &name) {
+                            repos.remove(idx);
+                        } else {
+                            unreachable!(
+                                "repos contains name, so it really shoud find an index to remove"
+                            )
+                        }
+                    } else {
+                        println!("{name} not tracked; Cannot untrack. Skipping & continuing.")
+                    }
                 }
             }
         }
-        if let Err(err) = mawu::write(&env.repo_list_path, MawuContents::Json(list)) {
-            eprint_and_exit(
-                format!("Cannot write new tracking file.\nError: '{err:#?}'"),
-                env,
-            );
-        }
-    } else if cli.is_flag_entered("untrack") {
-        let names = cli.get_flag_store("untrack").expect("required Store");
-        let mut list = match mawu::read::json(&env.repo_list_path) {
-            Ok(list) => list,
-            Err(err) => {
-                eprint_and_exit(
-                    format!("Cannot gather needed project files.\nError: '{err:#?}'"),
-                    env,
-                );
-                unreachable!("Previous fn exits")
-            }
-        };
-        if let Some(obj) = list.as_object_mut()
-            && let Some(repos) = obj.get_mut("repos")
-            && let Some(repos) = repos.as_array_mut()
-            && let Some(names) = names.as_value()
-        {
-            for name in names {
-                let xff_name = xff!(name);
-                if let Some(idx) = repos.iter().position(|repo| repo == &xff_name) {
-                    repos.remove(idx);
-                } else {
-                    println!("{name} not tracked; Cannot untrack. Skipping & continuing.")
-                }
-            }
-        }
-        if let Err(err) = mawu::write(&env.repo_list_path, MawuContents::Json(list)) {
-            eprint_and_exit(
-                format!("Cannot write new tracking file.\nError: '{err:#?}'"),
-                env,
-            );
-        }
-    } else if cli.is_flag_entered("git-root") {
+        mawu::write(&env.repo_list_path, MawuContents::Json(list.clone()))?;
+    }
+    if cli.is_flag_entered("git-root") {
         let names = cli.get_flag_store("git-root").expect("required Store");
-        let mut list = match mawu::read::json(&env.repo_list_path) {
-            Ok(list) => list,
-            Err(err) => {
-                eprint_and_exit(
-                    format!("Cannot gather needed project files.\nError: '{err:#?}'"),
-                    env,
-                );
-                unreachable!("Previous fn exits")
-            }
-        };
         if let Some(obj) = list.as_object_mut()
             && let Some(repos) = obj.get_mut("git_root")
             && let Some(names) = names.as_value()
         {
             if names.len() > 1 || names.is_empty() {
-                eprint_and_exit(
-                    format!("Got several git-roots. You may only supply one.\n\nGot: '{names:#?}'"),
-                    env,
-                );
+                return Err(ArgosError::Cli(format!(
+                    "Got several git-roots. You may only supply one.\n\nGot: '{names:#?}'"
+                )));
             }
             *repos = xff!(names[0].clone());
         }
-        if let Err(err) = mawu::write(&env.repo_list_path, MawuContents::Json(list)) {
-            eprint_and_exit(
-                format!("Cannot write new tracking file.\nError: '{err:#?}'"),
-                env,
-            );
-        }
+        mawu::write(&env.repo_list_path, MawuContents::Json(list))?;
     } else {
         cli.print_help();
     }
+    Ok(())
 }
 pub struct Config {
     flags: Vec<CliFlag>,

@@ -30,15 +30,25 @@ pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
     let cli = make_cli(env)?.parse();
     write_lockfile(&env.lockfile);
     if let Some(inner_cli) = cli.get_subcommand_cli("run") {
-        cli_run(&inner_cli, env);
+        if let Err(err) = cli_run(&inner_cli, env) {
+            eprint_and_exit(format!("{err:#?}"), env);
+        }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("clean") {
-        cli_clean(&inner_cli, env);
+        if let Err(err) = cli_clean(&inner_cli, env) {
+            eprint_and_exit(format!("{err:#?}"), env);
+        }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("config") {
-        cli_config(&inner_cli, env);
+        if let Err(err) = cli_config(&inner_cli, env) {
+            eprint_and_exit(format!("{err:#?}"), env);
+        }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("deps") {
-        cli_deps(&inner_cli, env);
+        if let Err(err) = cli_deps(&inner_cli, env) {
+            eprint_and_exit(format!("{err:#?}"), env);
+        }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("logs") {
-        cli_logs(&inner_cli, env);
+        if let Err(err) = cli_logs(&inner_cli) {
+            eprint_and_exit(format!("{err:#?}"), env);
+        }
     }
     if !remove_lockfile(&env.lockfile) {
         exit(EXIT_ERR)
