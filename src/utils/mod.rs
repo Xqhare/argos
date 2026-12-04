@@ -14,6 +14,24 @@ use crate::{
     utils::git::latest_git_hash,
 };
 
+/// Takes a byte_size and transforms it into an appropriate scale for display.
+pub fn cast_size_in_bytes_up(byte_size: u64) -> String {
+    const KB: u64 = 1000;
+    const MB: u64 = KB * 1000;
+    const GB: u64 = MB * 1000;
+    if byte_size < KB {
+        format!("{byte_size} Bytes")
+    } else if byte_size < MB {
+        let byte_size = (byte_size as f64) / (KB as f64);
+        format!("{byte_size:.1} Kilobytes")
+    } else if byte_size < GB {
+        let byte_size = (byte_size as f64) / (MB as f64);
+        format!("{byte_size:.1} Megabytes")
+    } else {
+        let byte_size = (byte_size as f64) / (GB as f64);
+        format!("{byte_size:.1} Gigabytes")
+    }
+}
 /// Takes in a list of repositories and returns a list sorted by their dependencies. First element
 /// is required by later elements
 pub fn sort_repo_list(repo_list: &Array, env: &Environment) -> ArgosResult<Array> {

@@ -35,7 +35,7 @@ dependencies = [
 [[package]]
 name = "athena"
 version = "2.2.1"
-source = "git+https://github.com/xqhare/athena#83dffc5a3d16e62a8f11990b8b75749fd8900074"
+source = "git+https://github.com/xqhare/athena#2eb1a0f2e120d3961a338bd713a009f8ef7884ef"
 dependencies = [
  "aequa",
  "libc",
@@ -46,7 +46,7 @@ dependencies = [
 [[package]]
 name = "eshu"
 version = "1.1.0"
-source = "git+https://github.com/xqhare/eshu#d11e6ff72a05a48e3ca9d26d19f323ac479d2190"
+source = "git+https://github.com/xqhare/eshu#d4f696ae3e70d8eb5a1a83dfbacf317f525a3957"
 dependencies = [
  "athena",
  "nemesis",
