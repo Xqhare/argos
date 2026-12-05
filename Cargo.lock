@@ -35,7 +35,7 @@ dependencies = [
 [[package]]
 name = "athena"
 version = "2.2.1"
-source = "git+https://github.com/xqhare/athena#2eb1a0f2e120d3961a338bd713a009f8ef7884ef"
+source = "git+https://github.com/xqhare/athena#616b61e09c3e13dd503d3ca039caaf53e24885d1"
 dependencies = [
  "aequa",
  "libc",
@@ -70,7 +70,7 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 [[package]]
 name = "mawu"
 version = "2.0.0"
-source = "git+https://github.com/xqhare/mawu#41f2cb052db8c30e82effeeb8edc7f415531ab23"
+source = "git+https://github.com/xqhare/mawu#366a55397d54151361292b07e38a19c285099b96"
 dependencies = [
  "athena",
  "horae",

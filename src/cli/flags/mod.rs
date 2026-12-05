@@ -52,7 +52,7 @@ pub fn status_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> 
         layouter.clear();
         layouter
             .line("By default 'status' only shows the most recent run of any project.")
-            .line("You can show up to the last 100 runs of any project (if it was run for long enough to accumilate 100 runs of course).")
+            .line("You can show up to the last 100 runs of any project (if it was run for long enough to accumulate 100 runs of course).")
             .line("Consider using '--project' to limit the output.")
             .render(thoth)
             .expect("Invalid utf")
@@ -63,7 +63,9 @@ pub fn status_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> 
             .with_short_about(
                 "Limits output to status information for projects with failing integration runs.",
             )
-            .with_long_about("")
+            .with_long_about(
+                "Shows the general status summary followed by detailed failure output for projects whose most recent CI run failed.",
+            )
             .build()
             .expect("Invalid construction"),
     );
@@ -340,4 +342,5 @@ fn run_flags_construction() {
     let thoth = Thoth::new().unwrap();
     run_flags(&mut layouter, &thoth);
     clean_flags(&mut layouter, &thoth);
+    status_flags(&mut layouter, &thoth);
 }

@@ -8,7 +8,7 @@ areia = { git = "https://github.com/xqhare/areia" }
 athena = { git = "https://github.com/xqhare/athena", features = ["process", "sorting", "system", "text_layouter"] }
 eshu = { git = "https://github.com/xqhare/eshu" }
 horae = { git = "https://github.com/xqhare/horae" }
-mawu = { git = "https://github.com/xqhare/mawu" }
+mawu = { git = "https://github.com/xqhare/mawu", features = ["csv", "toml"] }
 nabu = { git = "https://github.com/xqhare/nabu" }
 nemesis = { git = "https://github.com/xqhare/nemesis" }
 thoth = { git = "https://github.com/xqhare/thoth" }

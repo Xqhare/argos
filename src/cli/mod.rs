@@ -12,6 +12,7 @@ use crate::{
         flags::globals::{get_projects, global_flags},
         logs::{Logs, cli_logs},
         run::{Run, cli_run},
+        status::{Status, cli_status},
     },
     env::Environment,
     error::{ArgosResult, exit_codes::EXIT_ERR},
@@ -49,6 +50,15 @@ pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
         if let Err(err) = cli_logs(&inner_cli) {
             eprint_and_exit(format!("{err:#?}"), env);
         }
+    } else if let Some(inner_cli) = cli.get_subcommand_cli("status") {
+        match cli_status(&inner_cli, env) {
+            Ok(true) => {}
+            Ok(false) => {
+                let _ = remove_lockfile(&env.lockfile);
+                exit(EXIT_ERR)
+            }
+            Err(err) => eprint_and_exit(format!("{err:#?}"), env),
+        }
     }
     if !remove_lockfile(&env.lockfile) {
         exit(EXIT_ERR)
@@ -80,7 +90,8 @@ fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
         .add_command(Rc::new(Config::new(env)))
         .add_command(Rc::new(Clean::new(env)))
         .add_command(Rc::new(Deps::new(env)))
-        .add_command(Rc::new(Logs::new(env))))
+        .add_command(Rc::new(Logs::new(env)))
+        .add_command(Rc::new(Status::new(env))))
 }
 
 fn eprint_and_exit(msg: String, env: &Environment) {

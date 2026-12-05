@@ -2,6 +2,7 @@ use nabu::error::NabuError;
 use nemesis::NemesisError;
 
 pub mod exit_codes {
+    #[expect(dead_code, reason = "For completeness sake")]
     /// Exit code for OK
     pub const EXIT_OK: i32 = 0;
     /// Exit code for any general error
