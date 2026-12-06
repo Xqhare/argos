@@ -15,7 +15,7 @@ use crate::{
     env::{Environment, RepoEnvironment},
     error::{ArgosError, ArgosResult, exit_codes::EXIT_USAGE},
     remove_lockfile,
-    utils::cast_size_in_bytes_up,
+    utils::{cast_size_in_bytes_up, get_dir_size},
 };
 
 struct CleanFlags {
@@ -49,6 +49,7 @@ impl CleanFlags {
     }
     pub fn any_active(&self) -> bool {
         if self.repos
+            || self.repo_target
             || self.shared_cache
             || self.history
             || self.tracking
@@ -106,26 +107,28 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<
     if !do_dry {
         for project in list {
             for file in &project.1 {
-                let fd = File::open(file.0.clone()).map_err(|err| {
-                    ArgosError::Cli(format!("Cannot get file handle.\nError: '{err:#?}'"))
-                })?;
-                let meta = fd.metadata().map_err(|err| {
-                    ArgosError::Cli(format!("Cannot get file handle.\nError: '{err:#?}'"))
-                })?;
-                if meta.is_dir() {
-                    remove_dir_all(file.0.clone()).map_err(|err| {
-                        ArgosError::Cli(format!(
-                            "Cannot delete directory '{:#?}'.\nError: '{err:#?}'",
-                            file.0
-                        ))
+                if file.0.exists() {
+                    let fd = File::open(file.0.clone()).map_err(|err| {
+                        ArgosError::Cli(format!("Cannot get file handle.\nError: '{err:#?}'"))
                     })?;
-                } else if meta.is_file() {
-                    remove_file(file.0.clone()).map_err(|err| {
-                        ArgosError::Cli(format!(
-                            "Cannot delete file '{:#?}'.\nError: '{err:#?}'",
-                            file.0
-                        ))
+                    let meta = fd.metadata().map_err(|err| {
+                        ArgosError::Cli(format!("Cannot get file handle.\nError: '{err:#?}'"))
                     })?;
+                    if meta.is_dir() {
+                        remove_dir_all(file.0.clone()).map_err(|err| {
+                            ArgosError::Cli(format!(
+                                "Cannot delete directory '{:#?}'.\nError: '{err:#?}'",
+                                file.0
+                            ))
+                        })?;
+                    } else if meta.is_file() {
+                        remove_file(file.0.clone()).map_err(|err| {
+                            ArgosError::Cli(format!(
+                                "Cannot delete file '{:#?}'.\nError: '{err:#?}'",
+                                file.0
+                            ))
+                        })?;
+                    }
                 }
             }
         }
@@ -185,11 +188,9 @@ fn make_deletion_list(
     clean_flags: &CleanFlags,
 ) -> ArgosResult<Vec<(String, Vec<(PathBuf, String, u64)>)>> {
     fn make_deletion_entry(path: PathBuf) -> ArgosResult<(PathBuf, String, u64)> {
-        let file_size = File::open(&path)
-            .map_err(|e| ArgosError::Clean(e.to_string()))?
-            .metadata()
-            .map_err(|e| ArgosError::Clean(e.to_string()))?
-            .len();
+        let file_size = get_dir_size(&path).map_err(|err| {
+            ArgosError::Cli(format!("Cannot get size of '{path:#?}'.\nError: ’{err:#?}"))
+        })?;
         Ok((path, cast_size_in_bytes_up(file_size), file_size))
     }
     const ARGOS_INTERNAL: &str = "Argos internal storage";
@@ -212,36 +213,43 @@ fn make_deletion_list(
                     .metadata()
                     .map_err(|e| ArgosError::Clean(e.to_string()))?;
                 if meta.is_dir() {
-                    paths.push((entry.path(), cast_size_in_bytes_up(meta.len()), meta.len()));
+                    let size = get_dir_size(&entry.path()).map_err(|err| {
+                        ArgosError::Cli(format!(
+                            "Cannot get size of '{:#?}'.\nError: ’{err:#?}",
+                            entry.path()
+                        ))
+                    })?;
+                    paths.push((entry.path(), cast_size_in_bytes_up(size), size));
                 }
             }
         }
         out.push((ARGOS_INTERNAL.to_string(), paths));
     }
-    if clean_flags.tracking || clean_flags.purge || clean_flags.purge_all {
+    if clean_flags.tracking || clean_flags.purge_all {
         out.push((
             ARGOS_INTERNAL.to_string(),
             vec![make_deletion_entry(env.argos_repo_tracking_path.clone())?],
         ));
     }
-    for project in project_files {
-        let path = if clean_flags.repos || clean_flags.purge || clean_flags.purge_all {
-            project.repo_path.clone()
-        } else if clean_flags.repo_target {
-            project.repo_path.join("target")
-        } else {
-            eprintln!(
-                "To clean specific project files, you need to pass in '--repos' or '--repo-target' for argos to know what to delete."
-            );
-            let _ = remove_lockfile(&env.lockfile);
-            exit(EXIT_USAGE)
-        };
-        out.push((project.repo.clone(), vec![make_deletion_entry(path)?]));
+    if clean_flags.repos || clean_flags.purge || clean_flags.purge_all || clean_flags.repo_target {
+        for project in project_files {
+            let path = if clean_flags.repos || clean_flags.purge || clean_flags.purge_all {
+                project.repo_path.clone()
+            } else if clean_flags.repo_target {
+                project.repo_path.join("target")
+            } else {
+                eprintln!(
+                    "To clean specific project files, you need to pass in '--repos' or '--repo-target' for argos to know what to delete."
+                );
+                let _ = remove_lockfile(&env.lockfile);
+                exit(EXIT_USAGE)
+            };
+            out.push((project.repo.clone(), vec![make_deletion_entry(path)?]));
+        }
     }
     if clean_flags.purge_all {
         let mut tmp = Vec::new();
         tmp.push(make_deletion_entry(env.repo_list_path.clone())?);
-        tmp.push(make_deletion_entry(env.argos_repo_tracking_path.clone())?);
         tmp.push(make_deletion_entry(env.default_dockerfile_path.clone())?);
         out.push((ARGOS_INTERNAL.to_string(), tmp));
     }

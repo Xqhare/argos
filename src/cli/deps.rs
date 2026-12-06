@@ -40,7 +40,6 @@ fn make_final_output(
     let layouter = &mut env.layouter;
     let mut all_git_untracked: Vec<String> = Vec::with_capacity(8);
     for project in buckets {
-        layouter.clear();
         layouter.header(format!("{}", project.0));
         if !project.1.is_empty() {
             layouter.blank_line();
@@ -73,6 +72,8 @@ fn make_final_output(
             });
         }
         all_git_untracked.extend(untracked.clone());
+        tracked.clear();
+        untracked.clear();
         if !project.2.is_empty() {
             layouter.blank_line();
             layouter.header_with_depth("Crate.io dependencies", 2);
@@ -103,7 +104,7 @@ fn make_final_output(
         }
     }
     if !all_git_untracked.is_empty() {
-        let mut tmp_str = "argos config track -p".to_string();
+        let mut tmp_str = "argos config --track -p".to_string();
         for git_untracked in all_git_untracked {
             tmp_str.push(' ');
             tmp_str.push_str(&git_untracked);

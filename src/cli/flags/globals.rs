@@ -1,12 +1,10 @@
-use std::process::exit;
-
 use athena::text_layouter::TextLayouter;
 use eshu::{Cli, CliFlag, Store, StoreSyntax, StoreType};
 use mawu::XffValue;
 use nabu::{Array, xff};
 use thoth::Thoth;
 
-use crate::{env::Environment, error::exit_codes::EXIT_ERR, read_repo_list};
+use crate::{cli::eprint_and_exit, env::Environment, read_repo_list};
 
 pub fn global_flags(layouter: &mut TextLayouter, thoth: &Thoth) -> Vec<CliFlag> {
     let prj_long_abt = {
@@ -60,8 +58,11 @@ pub fn get_projects(cli: &Cli, env: &mut Environment) -> Array {
                 let tracked_repos = match read_repo_list(env) {
                     Ok(repos) => repos,
                     Err(err) => {
-                        eprintln!("Unable to construct the repo list.\n\nError: {err}");
-                        exit(EXIT_ERR)
+                        eprint_and_exit(
+                            format!("Unable to construct the repo list.\n\nError: {err}"),
+                            env,
+                        );
+                        unreachable!("above fn exits")
                     }
                 };
                 for entry in ary {
@@ -69,9 +70,12 @@ pub fn get_projects(cli: &Cli, env: &mut Environment) -> Array {
                     if tracked_repos.contains(&entry) {
                         out.push(entry);
                     } else {
-                        eprintln!(
-                            "Supplied project '{entry}' not a tracked project.\n\nUse 'argos config --track {entry}' to track the project."
-                        )
+                        eprint_and_exit(
+                            format!(
+                                "Supplied project '{entry}' not a tracked project.\n\nUse 'argos config --track {entry}' to track the project."
+                            ),
+                            env,
+                        );
                     }
                 }
                 out

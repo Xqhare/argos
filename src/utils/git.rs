@@ -20,7 +20,20 @@ pub fn git_clone(repo_git_url: &str, repo_path: &Path) -> ArgosResult<String> {
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
-
+pub fn git_porcelain() -> ArgosResult<String> {
+    let output = std::process::Command::new("git")
+        .arg("status")
+        .arg("--porcelain")
+        .output()
+        .map_err(|e| ArgosError::Git(format!("Failed to get git status of repo: {e}")))?;
+    if !output.status.success() {
+        return Err(ArgosError::Git(format!(
+            "Failed to get git status of repo: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
 pub fn git_restore(repo_path: &Path) -> ArgosResult<()> {
     let output = std::process::Command::new("git")
         .arg("-C")

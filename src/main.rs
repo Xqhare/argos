@@ -64,13 +64,14 @@ fn continuously_integrate(
     dry: &mut Vec<String>,
 ) -> ArgosResult<()> {
     let mut failed_repos: Vec<String> = Vec::new();
+    let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+    layouter.reserve(128);
     for repo in repos {
         let repo = repo.into_string().ok_or(ArgosError::XffValue(
             "Repo array must contain only strings as children.".to_string(),
         ))?;
-        let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
         if do_dry {
-            layouter.reserve(128);
+            layouter.clear();
             layouter.line(format!("Integrating '{repo}'")).blank_line();
         }
         if !continuously_integrate_repo(

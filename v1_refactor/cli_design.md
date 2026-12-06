@@ -8,38 +8,6 @@ Eshu's readme is inside v1_refactor/ but it supports:
 
 Thus `$ argos run projectname1 name2` would immediately error with `unknown subcommand 'projectname1'`.
 
-Running argos by itself would check the current service status, and check if the local files are correctly setup (first run).
-
-For example
-
-```bash
-$ argos
-
-Argos server not set up. No systemctl entry found.
-Example `argos.service` and `argos.timer` files can be found in '.local/share/argos/systemctl_examples' or the argos repo.
-[Example command to add a timer to systemctl? (Could also add a subcommand; requires sudo!)]
-
-Argos data dir not found. Created: '.local/share/argos' and filled with needed data.
-
-Argos repo tracking file found: '.local/share/argos/repo_list.json'.
-Tracking file contains no projects. Fill by calling `argos config track my_project_name`.
-Tracking file contains default git-root. Update by calling `argos config git-root ssh:git@server:2222/user/`.
-```
-
-```bash
-$ argos
-
-Argos systemctl entry found.
-Last run at [DATE] reported a [Success | Failure].
-
-[Failure output if any]
-
-Argos data dir found at '.local/share/argos'.
-
-Argos repo tracking file found: '.local/share/argos/repo_list.json'.
-Tracking file contains 42 projects. Update by calling `argos config track my_project_name` or `argos config untrack my_project_name`.
-Tracking file contains default git-root. Update by calling `argos config git-root ssh:git@server:2222/user/`.
-```
 ## Subcommands
 
 ### Run
@@ -100,14 +68,6 @@ Clears all cloned repos and their contained `/target`
 
 Clears `cargo_cache`
 
-##### --docker-images
-
-Deletes the docker images only
-
-After looking into how I had actually set it up; All dockerfiles that are not the default one are user provided in the git repos. I only cache them in ram - No disk cache to clean.
-
-Cleaning docker images is thus already an inherent part of '--repos'.
-
 ##### --history
 
 Clears `repo_tracking` subdirs
@@ -145,7 +105,7 @@ Server: [ServerStatus]
 Git Root: [URI]
 Tracking: 42 repositories
 
-Passing: 20 | Failing: 15 | Skipped: 5 | Never run: 2
+Passing: 20 | Failing: 15 | Never run: 2
 
 [Each repo tracked via repo_list]:
 Passing: [True | False]
@@ -225,7 +185,7 @@ $ argos status --directory a/path/ --format=[txt | md | toml | json | csv | xff]
 
 ```
 
-###### --history[=N]
+###### --history=N
 
 Right now Argos maintains a 100-run .xff archive per repo (repo_tracking/{repo}/\*.xff), yet nothing ever
 reads it!

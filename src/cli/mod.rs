@@ -16,7 +16,9 @@ use crate::{
     },
     env::Environment,
     error::{ArgosResult, exit_codes::EXIT_ERR},
-    make_repo_list, remove_lockfile, write_lockfile,
+    make_repo_list, remove_lockfile,
+    utils::sort_repo_list,
+    write_lockfile,
 };
 
 mod clean;
@@ -59,6 +61,8 @@ pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(err) => eprint_and_exit(format!("{err:#?}"), env),
         }
+    } else {
+        cli.print_help();
     }
     if !remove_lockfile(&env.lockfile) {
         exit(EXIT_ERR)
@@ -102,18 +106,27 @@ fn eprint_and_exit(msg: String, env: &Environment) {
 /// Returns the projects passed in via the '--project' flag.
 ///
 /// If the flag is not used, returns the projects from the 'repo_list'
+///
+/// Also sorts the projects with kahns
 fn get_repo_list_or_projects<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> Array {
     let supplied = get_projects(cli, env);
-    if supplied.is_empty() {
+    let unsorted = if supplied.is_empty() {
         match make_repo_list(env) {
             Ok(list) => list,
             Err(err) => {
-                eprintln!("Cannot create repo list.\n\nError: '{err}'");
-                exit(EXIT_ERR)
+                eprint_and_exit(format!("Cannot create repo list.\n\nError: '{err}'"), env);
+                unreachable!("above fn exits")
             }
         }
     } else {
         supplied
+    };
+    match sort_repo_list(&unsorted, env) {
+        Ok(list) => list,
+        Err(err) => {
+            eprint_and_exit(format!("Cannot create repo list.\n\nError: '{err}'"), env);
+            unreachable!("above fn exits")
+        }
     }
 }
 

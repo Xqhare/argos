@@ -24,6 +24,11 @@ pub fn cli_logs<'c>(cli: &eshu::Cli<'c>) -> ArgosResult<()> {
             10
         }
     };
+    if entry_amount == 0 {
+        return Err(ArgosError::Cli(
+            "Amount of logs to be shown must be greater than 0!".to_string(),
+        ));
+    }
     println!("{}", exec(entry_amount)?);
     Ok(())
 }
@@ -40,7 +45,7 @@ fn exec(entry_amount: usize) -> ArgosResult<String> {
     if !proc.status.success() {
         return Err(ArgosError::SetupProcess(format!(
             "Failed to execute: {:#?}",
-            proc.stderr
+            String::from_utf8_lossy(&proc.stderr)
         )));
     } else {
         Ok(String::from_utf8_lossy(&proc.stdout).to_string())
