@@ -8,7 +8,7 @@ use crate::{
     error::{ArgosError, ArgosResult},
 };
 
-pub fn cli_logs<'c>(cli: &eshu::Cli<'c>) -> ArgosResult<()> {
+pub fn cli_logs(cli: &eshu::Cli<'_>) -> ArgosResult<()> {
     let entry_amount = {
         if let Some(store) = cli.get_flag_store("line-number")
             && let Some(ary) = store.as_value()
@@ -42,13 +42,13 @@ fn exec(entry_amount: usize) -> ArgosResult<String> {
         .output()
         .map_err(|e| ArgosError::SetupProcess(format!("Failed to execute: {e}")))?;
 
-    if !proc.status.success() {
-        return Err(ArgosError::SetupProcess(format!(
+    if proc.status.success() {
+        Ok(String::from_utf8_lossy(&proc.stdout).to_string())
+    } else {
+        Err(ArgosError::SetupProcess(format!(
             "Failed to execute: {:#?}",
             String::from_utf8_lossy(&proc.stderr)
-        )));
-    } else {
-        Ok(String::from_utf8_lossy(&proc.stdout).to_string())
+        )))
     }
 }
 

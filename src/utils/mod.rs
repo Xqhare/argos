@@ -14,7 +14,7 @@ use crate::{
     utils::git::latest_git_hash,
 };
 
-/// Takes a byte_size and transforms it into an appropriate scale for display.
+/// Takes a `byte_size` and transforms it into an appropriate scale for display.
 pub fn cast_size_in_bytes_up(byte_size: u64) -> String {
     const KB: u64 = 1000;
     const MB: u64 = KB * 1000;
@@ -130,7 +130,7 @@ pub fn was_updated(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
         //
         // BUT: as soon as we leave ASCII space, the sums can get stupidly large, use an emoticon
         // in the name and that alone can reach into the thousands
-        let salt: u64 = repo_env.repo.as_bytes().iter().map(|x| *x as u64).sum();
+        let salt: u64 = repo_env.repo.as_bytes().iter().map(|x| u64::from(*x)).sum();
         let mut spreadder_mins: u64 = (60 * 24 * 7) + salt;
         // Capped to 15k minutes ~ 10.5 days; Floor at 7.5k minutes ~ 5.25 days
         if spreadder_mins > 15000 {
@@ -175,20 +175,14 @@ pub fn validate_git_root(root: &str) -> bool {
     let is_user_at_host = {
         let mut tmp_iter = root.split(':');
         if let Some(split) = tmp_iter.next() {
-            if split.contains('@') { true } else { false }
+            split.contains('@')
         } else {
             false
         }
     };
-    if root.starts_with("ssh://")
+    root.starts_with("ssh://")
         || root.starts_with("https://")
-        || root.starts_with("http://")
-        || is_user_at_host
-    {
-        true
-    } else {
-        false
-    }
+        || root.starts_with("http://") || is_user_at_host
 }
 
 pub fn read_all_succeeded(repo_env: &RepoEnvironment) -> ArgosResult<bool> {

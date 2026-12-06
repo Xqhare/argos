@@ -13,7 +13,7 @@ use crate::{
     utils::validate_git_root,
 };
 
-pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
+pub fn cli_config(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> {
     let mut list = mawu::read::json(&env.repo_list_path)?;
 
     if cli.is_flag_entered("track") || cli.is_flag_entered("untrack") {
@@ -27,10 +27,10 @@ pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult
                     .expect("Value is required and must exist")
                 {
                     let name = xff!(name);
-                    if !repos.contains(&name) {
-                        repos.push(name);
+                    if repos.contains(&name) {
+                        println!("{name} already tracked. Skipping & continuing.");
                     } else {
-                        println!("{name} already tracked. Skipping & continuing.")
+                        repos.push(name);
                     }
                 }
             }
@@ -46,7 +46,7 @@ pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult
                             )
                         }
                     } else {
-                        println!("{name} not tracked; Cannot untrack. Skipping & continuing.")
+                        println!("{name} not tracked; Cannot untrack. Skipping & continuing.");
                     }
                 }
             }
@@ -72,7 +72,7 @@ pub fn cli_config<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult
                 let normalised_root = if pos_root.ends_with('/') {
                     pos_root
                 } else {
-                    format!("{}/", pos_root)
+                    format!("{pos_root}/")
                 };
                 *root = xff!(normalised_root);
             } else {

@@ -33,27 +33,27 @@ pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
     let cli = make_cli(env)?.parse();
     write_lockfile(&env.lockfile);
     if let Some(inner_cli) = cli.get_subcommand_cli("run") {
-        if let Err(err) = cli_run(&inner_cli, env) {
+        if let Err(err) = cli_run(inner_cli, env) {
             eprint_and_exit(format!("{err:#?}"), env);
         }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("clean") {
-        if let Err(err) = cli_clean(&inner_cli, env) {
+        if let Err(err) = cli_clean(inner_cli, env) {
             eprint_and_exit(format!("{err:#?}"), env);
         }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("config") {
-        if let Err(err) = cli_config(&inner_cli, env) {
+        if let Err(err) = cli_config(inner_cli, env) {
             eprint_and_exit(format!("{err:#?}"), env);
         }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("deps") {
-        if let Err(err) = cli_deps(&inner_cli, env) {
+        if let Err(err) = cli_deps(inner_cli, env) {
             eprint_and_exit(format!("{err:#?}"), env);
         }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("logs") {
-        if let Err(err) = cli_logs(&inner_cli) {
+        if let Err(err) = cli_logs(inner_cli) {
             eprint_and_exit(format!("{err:#?}"), env);
         }
     } else if let Some(inner_cli) = cli.get_subcommand_cli("status") {
-        match cli_status(&inner_cli, env) {
+        match cli_status(inner_cli, env) {
             Ok(true) => {}
             Ok(false) => {
                 let _ = remove_lockfile(&env.lockfile);
@@ -78,12 +78,12 @@ fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
         .line("For rust projects only.")
         .blank_line()
         .line("Please refer to https://github.com/xqhare/argos if unfamiliar with the software.")
-        .render(&thoth)
+        .render(thoth)
         .expect("Invalid text");
     layouter.clear();
     Ok(Cli::new("Argos")
         .with_author_and_publish_date(
-            env!("CARGO_PKG_AUTHORS").to_string(),
+            String::new(),
             Utc::now().to_rfc3339(), // Technically 'compile date'
         )
         .with_version(env!("CARGO_PKG_VERSION"))
@@ -105,10 +105,10 @@ fn eprint_and_exit(msg: String, env: &Environment) {
 }
 /// Returns the projects passed in via the '--project' flag.
 ///
-/// If the flag is not used, returns the projects from the 'repo_list'
+/// If the flag is not used, returns the projects from the '`repo_list`'
 ///
 /// Also sorts the projects with kahns
-fn get_repo_list_or_projects<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> Array {
+fn get_repo_list_or_projects(cli: &eshu::Cli<'_>, env: &mut Environment) -> Array {
     let supplied = get_projects(cli, env);
     let unsorted = if supplied.is_empty() {
         match make_repo_list(env) {

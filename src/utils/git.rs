@@ -44,13 +44,13 @@ pub fn git_restore(repo_path: &Path) -> ArgosResult<()> {
         .arg(".")
         .output()
         .map_err(|e| ArgosError::Git(format!("Failed to restore repo: {e}")))?;
-    if !output.status.success() {
+    if output.status.success() {
+        Ok(())
+    } else {
         Err(ArgosError::Git(format!(
             "Failed to restore repo: {}",
             String::from_utf8_lossy(&output.stderr)
         )))
-    } else {
-        Ok(())
     }
 }
 pub fn git_pull(repo_path: &Path) -> ArgosResult<String> {

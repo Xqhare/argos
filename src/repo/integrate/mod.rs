@@ -72,8 +72,8 @@ pub fn integrate_repo(
         let fails = {
             let mut str = "Tracked dependencies failed CI run.\nFailed deps:\n".to_string();
             for fail in fails_ary {
-                str.push_str(&fail);
-                str.push_str("\n");
+                str.push_str(fail);
+                str.push('\n');
             }
             str
         };
@@ -148,10 +148,8 @@ pub fn integrate_repo(
                     "Automated changes added & tested.",
                 )?;
                 git_push(&repo_env.repo_path)?;
-            } else {
-                if !git_porcelain(&repo_env.repo_path)?.is_empty() {
-                    git_restore(&repo_env.repo_path)?;
-                }
+            } else if !git_porcelain(&repo_env.repo_path)?.is_empty() {
+                git_restore(&repo_env.repo_path)?;
             }
             if do_dry {
                 dry.push(
@@ -178,16 +176,14 @@ pub fn integrate_repo(
                 git_restore(&repo_env.repo_path)?;
             }
         }
+    } else if do_dry {
+        dry.push(format!(
+            "Any integration pass failed.\nMessage: '{}'",
+            first_failed_output.as_ref().expect("There is a failure").1
+        ));
+        dry.push("> Argos would now revert all local changes.".to_string());
     } else {
-        if do_dry {
-            dry.push(format!(
-                "Any integration pass failed.\nMessage: '{}'",
-                first_failed_output.as_ref().expect("There is a failure").1
-            ));
-            dry.push("> Argos would now revert all local changes.".to_string());
-        } else {
-            git_restore(&repo_env.repo_path)?;
-        }
+        git_restore(&repo_env.repo_path)?;
     }
     if let Some(output) = first_failed_output {
         results.insert(
@@ -209,9 +205,7 @@ pub fn integrate_repo(
     }
 
     if do_dry {
-        dry.push(format!(
-            "> Argos would now clean temporary data created during the integration run.",
-        ));
+        dry.push("> Argos would now clean temporary data created during the integration run.".to_string());
     } else {
         // Handle cleanup
         let target_path = repo_env.repo_path.join("target");
@@ -245,15 +239,13 @@ fn save_results(
     let mut results_with_metadata = results.clone();
 
     // Read existing metadata to preserve hash
-    if let Ok(xff) = nabu::serde::read(&repo_env.repo_tracking_xff) {
-        if let Some(obj) = xff.into_object() {
-            if let Some(hash) = obj.get("hash")
+    if let Ok(xff) = nabu::serde::read(&repo_env.repo_tracking_xff)
+        && let Some(obj) = xff.into_object()
+            && let Some(hash) = obj.get("hash")
                 && !results_with_metadata.contains_key("hash")
             {
                 results_with_metadata.insert("hash".to_string(), hash.clone());
             }
-        }
-    }
     results_with_metadata.insert(
         "last_run",
         XffValue::from_unix_timestamp(horae::Utc::now().unix_timestamp()),
@@ -262,9 +254,9 @@ fn save_results(
     let save100 = save_100_run_archive(&results_with_metadata, repo_env);
     let savelate = save_latest_run(&results_with_metadata, repo_env, env);
     match (save100, savelate) {
-        (Ok(_), Ok(_)) => Ok(()),
-        (Err(e1), Ok(_)) => Err(e1),
-        (Ok(_), Err(e2)) => Err(e2),
+        (Ok(()), Ok(())) => Ok(()),
+        (Err(e1), Ok(())) => Err(e1),
+        (Ok(()), Err(e2)) => Err(e2),
         (Err(e1), Err(e2)) => Err(ArgosError::IntegrateRepo(format!(
             "Failed to save results: \n {e1} \n {e2}"
         ))),
@@ -296,7 +288,7 @@ fn save_100_run_archive(results: &Object, repo_env: &RepoEnvironment) -> ArgosRe
     let now = horae::Utc::now().format("%yyyy-%mm-%ddT%HH-%MM-%SSZ");
     let tmp_xff_path = repo_env.repo_path.join(format!(".tmp_{now}_file.xff"));
     nabu::serde::write(&tmp_xff_path, XffValue::from(results.clone()))
-        .map_err(|err| ArgosError::IntegrateRepo(format!("Failed to save results: {err}",)))?;
+        .map_err(|err| ArgosError::IntegrateRepo(format!("Failed to save results: {err}")))?;
 
     rename(
         tmp_xff_path,

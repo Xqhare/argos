@@ -13,7 +13,7 @@ use crate::{
     utils::sort_repo_list,
 };
 
-pub fn cli_deps<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
+pub fn cli_deps(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> {
     let (fin, kahns) = make_all_buckets(
         &sort_repo_list(&get_repo_list_or_projects(cli, env), env)?,
         env,
@@ -35,12 +35,12 @@ fn make_final_output(
 ) -> ArgosResult<String> {
     let all_tracked: Vec<String> = read_repo_list(env)?
         .iter()
-        .map(|entry| entry.to_string())
+        .map(std::string::ToString::to_string)
         .collect();
     let layouter = &mut env.layouter;
     let mut all_git_untracked: Vec<String> = Vec::with_capacity(8);
     for project in buckets {
-        layouter.header(format!("{}", project.0));
+        layouter.header(&project.0);
         if !project.1.is_empty() {
             layouter.blank_line();
             layouter.header_with_depth("Git dependencies", 2);

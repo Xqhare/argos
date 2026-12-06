@@ -50,7 +50,7 @@ pub fn continuously_integrate_repo(
                     }
                     Err(e) => {
                         if do_dry {
-                            dry.push(format!("> Error encounterd. Argos would now update the on disc status of this repo to: 'all_succeeded = false' and persist the underlying error message into the file {:#?}", &repo_env.repo_tracking_xff));
+                            dry.push(format!("> Error encounterd. Argos would now update the on disc status of this repo to: 'all_succeeded = false' and persist the underlying error message into the file {:#?}", repo_env.repo_tracking_xff));
                             dry.push(format!("Error: {e}"));
                         } else {
                             let _ = save_failed_integration(&repo_env, &e.to_string(), env);
@@ -62,19 +62,19 @@ pub fn continuously_integrate_repo(
         }
         Err(e) => {
             if do_dry {
-                dry.push(format!("> Error encounterd. Argos would now update the on disc status of this repo to: 'all_succeeded = false' and persist the underlying error message into the file {:#?}", &repo_env.repo_tracking_xff));
+                dry.push(format!("> Error encounterd. Argos would now update the on disc status of this repo to: 'all_succeeded = false' and persist the underlying error message into the file {:#?}", repo_env.repo_tracking_xff));
                 dry.push(format!("Error: {e}"));
             } else {
                 let _ = save_failed_integration(&repo_env, &e.to_string(), env);
             }
             return false;
         }
-    };
+    }
     let repo_config = match config::RepoConfig::new(&repo_env, do_dry, dry, steps) {
         Ok(c) => c,
         Err(e) => {
             if do_dry {
-                dry.push(format!("> Error encounterd. Argos would now update the on disc status of this repo to: 'all_succeeded = false' and persist the underlying error message into the file {:#?}", &repo_env.repo_tracking_xff));
+                dry.push(format!("> Error encounterd. Argos would now update the on disc status of this repo to: 'all_succeeded = false' and persist the underlying error message into the file {:#?}", repo_env.repo_tracking_xff));
                 dry.push(format!("Error: {e}"));
             } else {
                 let _ = save_failed_integration(&repo_env, &e.to_string(), env);
@@ -98,7 +98,7 @@ pub fn continuously_integrate_repo(
         }
         Err(e) => {
             if do_dry {
-                dry.push(format!("> Error encounterd. Argos would now update the on disc status of this repo to: 'all_succeeded = false' and persist the underlying error message into the file {:#?}", &repo_env.repo_tracking_xff));
+                dry.push(format!("> Error encounterd. Argos would now update the on disc status of this repo to: 'all_succeeded = false' and persist the underlying error message into the file {:#?}", repo_env.repo_tracking_xff));
                 dry.push(format!("Error: {e}"));
             } else {
                 let _ = save_failed_integration(&repo_env, &e.to_string(), env);

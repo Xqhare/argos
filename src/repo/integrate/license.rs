@@ -148,9 +148,7 @@ fn build_license_text(
     let previous_hypen_con = {
         // Assuming 4 # long years only
         match graphemes.get(graphemes.len().saturating_sub(5)).ok_or({
-            ArgosError::IntegrateRepoLicense(format!(
-                "'build_license_text' encountered string with fewer items then its own length - 5"
-            ))
+            ArgosError::IntegrateRepoLicense("'build_license_text' encountered string with fewer items then its own length - 5".to_string())
         })?.as_str() {
             "-" => true,
             _ => false,
@@ -165,10 +163,7 @@ fn build_license_text(
     }
     let separator = if year_delta == 1 { "-" } else { ", " };
     let all_text_to_last_year = if previous_hypen_con && year_delta == 1 {
-        let mutated_text: Vec<String> = graphemes[..graphemes.len().saturating_sub(5)]
-            .iter()
-            .cloned()
-            .collect();
+        let mutated_text: Vec<String> = graphemes[..graphemes.len().saturating_sub(5)].to_vec();
         &String::from_iter(mutated_text)
     } else {
         all_text_to_last_year

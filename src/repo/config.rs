@@ -27,7 +27,7 @@ impl RepoConfig {
             if do_dry {
                 dry.push(format!(
                     "Found advanced configuration file at: '{:#?}'",
-                    &repo_env.repo_advanced_config_path
+                    repo_env.repo_advanced_config_path
                 ));
             }
             let advanced_config = try_read_json(&repo_env.repo_advanced_config_path)?;
@@ -36,7 +36,7 @@ impl RepoConfig {
             if do_dry {
                 dry.push(format!(
                     "Found basic configuration file at: '{:#?}'",
-                    &repo_env.repo_basic_config_path
+                    repo_env.repo_basic_config_path
                 ));
             }
             let basic_config = try_read_json(&repo_env.repo_basic_config_path)?;
@@ -45,8 +45,8 @@ impl RepoConfig {
             if do_dry {
                 dry.push(format!(
                     "Found neither a basic (searched at '{:#?}'), nor an advanced configuration file (searched at: '{:#?}') ",
-                    &repo_env.repo_basic_config_path,
-                    &repo_env.repo_advanced_config_path
+                    repo_env.repo_basic_config_path,
+                    repo_env.repo_advanced_config_path
                 ));
                 dry.push("Using fallback constuctor.".to_string());
             }
@@ -174,9 +174,9 @@ fn deconstruct_advanced_config(
             for command in all_commands {
                 if !commands.contains(&command) && !final_commands.contains(&command) {
                     if FINAL_CMDS.contains(&command.as_str()) {
-                        final_commands.push(command.to_string());
+                        final_commands.push(command.clone());
                     } else {
-                        commands.push(command.to_string());
+                        commands.push(command.clone());
                     }
                 }
             }

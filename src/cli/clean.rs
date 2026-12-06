@@ -27,7 +27,7 @@ struct CleanFlags {
 }
 
 impl CleanFlags {
-    pub fn new<'c>(cli: &eshu::Cli<'c>) -> CleanFlags {
+    pub fn new(cli: &eshu::Cli<'_>) -> CleanFlags {
         let repos = cli.is_flag_entered("repos");
         let repo_target = cli.is_flag_entered("repo-target");
         let shared_cache = cli.is_flag_entered("shared-cache");
@@ -46,25 +46,19 @@ impl CleanFlags {
         }
     }
     pub fn any_active(&self) -> bool {
-        if self.repos
+        self.repos
             || self.repo_target
             || self.shared_cache
             || self.history
             || self.tracking
-            || self.purge
-            || self.purge_all
-        {
-            true
-        } else {
-            false
-        }
+            || self.purge || self.purge_all
     }
     pub fn all_inactive(&self) -> bool {
         !self.any_active()
     }
 }
 
-pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
+pub fn cli_clean(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> {
     let projects = get_repo_list_or_projects(cli, env);
     let clean_flags = CleanFlags::new(cli);
     let dry_run = cli.is_flag_entered("dry-run");
@@ -97,12 +91,25 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<
     } else {
         println!("{del_rep}");
     }
-    if !dry_run && !yes_overwrite {
-        if !get_user_confirmation() {
+    if !dry_run && !yes_overwrite
+        && !get_user_confirmation() {
             return Ok(());
         }
-    }
-    if !do_dry {
+    if do_dry {
+        let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        dry_run_layouter.reserve(dry.len() + 5);
+        dry_run_layouter
+            .line("Argos is doing a 'dry-run'. No changes will be made.")
+            .blank_line()
+            .line("Actions Argos *would* have taken are prepended with a '>'.")
+            .line("E.g. '> Argos would now clean …'.")
+            .blank_line();
+        for entry in dry {
+            dry_run_layouter.line(entry);
+        }
+        let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
+        println!("{text}");
+    } else {
         for project in list {
             for file in &project.1 {
                 if file.0.exists() {
@@ -130,20 +137,6 @@ pub fn cli_clean<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<
                 }
             }
         }
-    } else {
-        let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
-        dry_run_layouter.reserve(dry.len() + 5);
-        dry_run_layouter
-            .line("Argos is doing a 'dry-run'. No changes will be made.")
-            .blank_line()
-            .line("Actions Argos *would* have taken are prepended with a '>'.")
-            .line("E.g. '> Argos would now clean …'.")
-            .blank_line();
-        for entry in dry {
-            dry_run_layouter.line(entry);
-        }
-        let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
-        println!("{text}");
     }
     Ok(())
 }
@@ -179,7 +172,7 @@ fn build_deletion_report(
 
 /// Returns `Vec<(Source/Owner, Vec<(FilePath, FileSize)>)>`
 ///
-/// The FileSize is transformed to an appropriate scale for display.
+/// The `FileSize` is transformed to an appropriate scale for display.
 fn make_deletion_list(
     env: &Environment,
     project_files: &Vec<RepoEnvironment>,
@@ -209,20 +202,18 @@ fn make_deletion_list(
         let mut paths = Vec::new(); // Consider starting cap of total tracked project amount
         let tracking_dir = fs::read_dir(&env.argos_repo_tracking_path)
             .map_err(|e| ArgosError::Clean(e.to_string()))?;
-        for entry in tracking_dir {
-            if let Ok(entry) = entry {
-                let meta = entry
-                    .metadata()
-                    .map_err(|e| ArgosError::Clean(e.to_string()))?;
-                if meta.is_dir() {
-                    let size = get_dir_size(&entry.path()).map_err(|err| {
-                        ArgosError::Cli(format!(
-                            "Cannot get size of '{:#?}'.\nError: ’{err:#?}",
-                            entry.path()
-                        ))
-                    })?;
-                    paths.push((entry.path(), cast_size_in_bytes_up(size), size));
-                }
+        for entry in tracking_dir.flatten() {
+            let meta = entry
+                .metadata()
+                .map_err(|e| ArgosError::Clean(e.to_string()))?;
+            if meta.is_dir() {
+                let size = get_dir_size(&entry.path()).map_err(|err| {
+                    ArgosError::Cli(format!(
+                        "Cannot get size of '{:#?}'.\nError: ’{err:#?}",
+                        entry.path()
+                    ))
+                })?;
+                paths.push((entry.path(), cast_size_in_bytes_up(size), size));
             }
         }
         out.push((ARGOS_INTERNAL.to_string(), paths));
@@ -255,7 +246,7 @@ fn make_deletion_list(
 fn gather_project_files(repos: &Array, env: &Environment) -> ArgosResult<Vec<RepoEnvironment>> {
     let mut out = Vec::with_capacity(repos.len());
     for repo in repos {
-        out.push(RepoEnvironment::new(&repo.to_string(), env)?)
+        out.push(RepoEnvironment::new(&repo.to_string(), env)?);
     }
     Ok(out)
 }

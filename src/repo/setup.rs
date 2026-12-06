@@ -23,11 +23,11 @@ pub fn setup_repo(
 ) -> ArgosResult<bool> {
     if do_dry {
         dry.push(format!("Setting up repo '{}'.", repo_env.repo));
-    };
+    }
     if repo_env.repo_path.join(".git").exists() {
         if do_dry {
             dry.push("Repo exists locally.".to_string());
-        };
+        }
         if skip_unchanged && !was_updated(repo_env)? {
             if do_dry {
                 dry.push("No changes to repo detected (Git hash is the same).\n'--skip-unchanged' flag set, skipping repo.".to_string());
@@ -43,17 +43,15 @@ pub fn setup_repo(
         } else {
             git_pull(&repo_env.repo_path)?;
         }
+    } else if do_dry {
+        dry.push("Repo not set up locally.".to_string());
+        dry.push(format!(
+            "> Argos would now clone the repo from: '{:#?}'",
+            repo_env.repo_path
+        ));
     } else {
-        if do_dry {
-            dry.push("Repo not set up locally.".to_string());
-            dry.push(format!(
-                "> Argos would now clone the repo from: '{:#?}'",
-                repo_env.repo_path
-            ));
-        } else {
-            let _ = git_clone(&repo_env.repo_git_url, &repo_env.repo_path)?;
-        }
-    };
+        let _ = git_clone(&repo_env.repo_git_url, &repo_env.repo_path)?;
+    }
     if do_dry {
         dry.push("Setting up repo OK.".to_string());
     }

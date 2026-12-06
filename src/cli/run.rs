@@ -15,7 +15,7 @@ use crate::{
     remove_lockfile,
 };
 
-pub fn cli_run<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
+pub fn cli_run(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> {
     let projects = get_repo_list_or_projects(cli, env);
     if cli.is_flag_entered("idle") {
         setup_process().map_err(|err| {
@@ -76,7 +76,7 @@ fn setup_process() -> ArgosResult<()> {
     }
     Ok(())
 }
-fn get_steps<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> Option<Vec<String>> {
+fn get_steps(cli: &eshu::Cli<'_>, env: &mut Environment) -> Option<Vec<String>> {
     let mut tmp: Vec<String> = Vec::with_capacity(9);
     if cli.is_flag_entered("steps") {
         let stored = cli
@@ -103,13 +103,12 @@ fn get_steps<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> Option<Vec<Strin
                             tmp.extend(
                                 valid_steps[1..]
                                     .iter()
-                                    .map(|e| e.to_string())
+                                    .map(std::string::ToString::to_string)
                                     .collect::<Vec<String>>(),
                             );
                             break;
-                        } else {
-                            tmp.push(entry.clone());
                         }
+                        tmp.push(entry.clone());
                     } else {
                         env.layouter.clear();
                         let steps_flag = cli.get_flag("steps").expect("Must exist");
