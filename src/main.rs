@@ -12,7 +12,6 @@ use crate::{
     error::exit_codes::{EXIT_ERR, EXIT_LOCKED},
     error::{ArgosError, ArgosResult},
     repo::continuously_integrate_repo,
-    utils::sort_repo_list,
 };
 
 mod cli;

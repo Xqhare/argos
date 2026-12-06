@@ -2,7 +2,6 @@ use std::{
     fs::{self, File, remove_dir_all, remove_file},
     io::stdin,
     path::PathBuf,
-    process::exit,
 };
 
 use athena::text_layouter::{TextLayouter, bullet_chars::unicode::TRIANGULAR_BULLET};
@@ -13,8 +12,7 @@ use thoth::Thoth;
 use crate::{
     cli::{flags::clean_flags, get_repo_list_or_projects},
     env::{Environment, RepoEnvironment},
-    error::{ArgosError, ArgosResult, exit_codes::EXIT_USAGE},
-    remove_lockfile,
+    error::{ArgosError, ArgosResult},
     utils::{cast_size_in_bytes_up, get_dir_size},
 };
 

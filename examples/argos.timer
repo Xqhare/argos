@@ -4,6 +4,7 @@ Description=Argos CI Pipeline trigger Timer
 [Timer]
 Unit=argos.service
 Persistent=true
+# Every day at 8:45 in the morning.
 OnCalendar=*-*-* 8:45:00
 
 [Install]

@@ -52,7 +52,7 @@
 		* It does now display the kahn order. No edges though
 - [ ] Needs to be fixed for finish
 	- [ ] Docs
-		- [ ] service :: @examples/argos.service needs updating to call 'argos run --idle --skip-unchanged'
+		- [x] service :: @examples/argos.service needs updating to call 'argos run --idle --skip-unchanged'
 		- [ ] Outdated Readme
 		- [ ] Version bump :: 1.0.0 anyone?
 	- [ ] Clippy
