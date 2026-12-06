@@ -46,7 +46,7 @@
 		* Should only be updating docker permissions (file perms for the repo)
 - [ ] Known limitations :: Or 'I wanna be done; I'll fix it later!'
 	- [ ] Lockfile scope :: Lockfile should probably only guard commands that write files to disk in any way. ATM it locks for each command (multiple readers should be fine)
-	- [ ] Clean command :: argos clean --shared-cache or --history exits with EXIT_USAGE unless --repos/--repo-target is also passed
+	- [x] Clean command :: argos clean --shared-cache or --history exits with EXIT_USAGE unless --repos/--repo-target is also passed
 	- [/] Deps ::  Design called for printing Kahn execution order & requires edges from ArgosCI/config.json;
 		* current code parses Cargo.toml dependencies instead and never displays the Kahn order.
 		* It does now display the kahn order. No edges though

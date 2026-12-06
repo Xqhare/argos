@@ -72,7 +72,7 @@ fn continuously_integrate(
         ))?;
         if do_dry {
             layouter.clear();
-            layouter.line(format!("Integrating '{repo}'")).blank_line();
+            dry.push(format!("Integrating '{repo}'\n\n"));
         }
         if !continuously_integrate_repo(
             env,
@@ -95,8 +95,7 @@ fn continuously_integrate(
 }
 
 fn make_repo_list(env: &mut Environment) -> ArgosResult<Array> {
-    let repo_list = read_repo_list(env)?;
-    sort_repo_list(&repo_list, env)
+    read_repo_list(env)
 }
 
 fn read_repo_list(env: &mut Environment) -> ArgosResult<Array> {

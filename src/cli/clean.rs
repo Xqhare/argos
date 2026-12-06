@@ -188,7 +188,12 @@ fn make_deletion_list(
     clean_flags: &CleanFlags,
 ) -> ArgosResult<Vec<(String, Vec<(PathBuf, String, u64)>)>> {
     fn make_deletion_entry(path: PathBuf) -> ArgosResult<(PathBuf, String, u64)> {
-        let file_size = get_dir_size(&path).map_err(|err| {
+        let file_size = if path.is_dir() {
+            get_dir_size(&path)
+        } else {
+            path.metadata().map(|m| m.len())
+        }
+        .map_err(|err| {
             ArgosError::Cli(format!("Cannot get size of '{path:#?}'.\nError: ’{err:#?}"))
         })?;
         Ok((path, cast_size_in_bytes_up(file_size), file_size))
@@ -202,8 +207,7 @@ fn make_deletion_list(
             vec![make_deletion_entry(env.argos_cargo_cache_path.clone())?],
         ));
     }
-    if (clean_flags.history || clean_flags.purge || clean_flags.purge_all) && !clean_flags.tracking
-    {
+    if (clean_flags.history || clean_flags.purge_all) && !clean_flags.tracking {
         let mut paths = Vec::new(); // Consider starting cap of total tracked project amount
         let tracking_dir = fs::read_dir(&env.argos_repo_tracking_path)
             .map_err(|e| ArgosError::Clean(e.to_string()))?;
@@ -235,14 +239,8 @@ fn make_deletion_list(
         for project in project_files {
             let path = if clean_flags.repos || clean_flags.purge || clean_flags.purge_all {
                 project.repo_path.clone()
-            } else if clean_flags.repo_target {
-                project.repo_path.join("target")
             } else {
-                eprintln!(
-                    "To clean specific project files, you need to pass in '--repos' or '--repo-target' for argos to know what to delete."
-                );
-                let _ = remove_lockfile(&env.lockfile);
-                exit(EXIT_USAGE)
+                project.repo_path.join("target")
             };
             out.push((project.repo.clone(), vec![make_deletion_entry(path)?]));
         }

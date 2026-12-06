@@ -87,7 +87,7 @@ pub fn integrate_repo(
                 repo_env.repo_tracking_xff, repo_env.repo_tracking_json
             ));
         } else {
-            save_results(repo_env, &results)?;
+            save_results(repo_env, &results, env)?;
         }
         return Ok(false);
     }
@@ -121,9 +121,15 @@ pub fn integrate_repo(
 
     if !one_failed {
         let (second_test_success, second_message) = {
-            if !git_porcelain()?.is_empty() || repo_config.commands.contains(&"test".to_string()) {
+            if (!git_porcelain(&repo_env.repo_path)?.is_empty()
+                && repo_config.commands.contains(&"test".to_string()))
+                && !do_dry
+            {
                 test_repo(env, repo_env, repo_config, do_dry, dry)?
             } else {
+                if do_dry {
+                    dry.push("> Argos would now test the project again if it has new changes (from 'format' for example) and the 'test' step is a part of the project configuration.".to_string());
+                }
                 (true, String::new())
             }
         };
@@ -143,7 +149,7 @@ pub fn integrate_repo(
                 )?;
                 git_push(&repo_env.repo_path)?;
             } else {
-                if !git_porcelain()?.is_empty() {
+                if !git_porcelain(&repo_env.repo_path)?.is_empty() {
                     git_restore(&repo_env.repo_path)?;
                 }
             }
@@ -199,7 +205,7 @@ pub fn integrate_repo(
         ));
         dry.push(format!("Results: '{results:#?}'"));
     } else {
-        save_results(repo_env, &results)?;
+        save_results(repo_env, &results, env)?;
     }
 
     if do_dry {
@@ -220,14 +226,22 @@ pub fn integrate_repo(
 }
 
 /// Saves a failed integration that occurred before the command pipeline started
-pub fn save_failed_integration(repo_env: &RepoEnvironment, error: &str) -> ArgosResult<()> {
+pub fn save_failed_integration(
+    repo_env: &RepoEnvironment,
+    error: &str,
+    env: &Environment,
+) -> ArgosResult<()> {
     let mut results = Object::new();
     results.insert("all_succeeded".to_string(), false);
     results.insert("setup_error".to_string(), error.to_string());
-    save_results(repo_env, &results)
+    save_results(repo_env, &results, env)
 }
 
-fn save_results(repo_env: &RepoEnvironment, results: &Object) -> ArgosResult<()> {
+fn save_results(
+    repo_env: &RepoEnvironment,
+    results: &Object,
+    env: &Environment,
+) -> ArgosResult<()> {
     let mut results_with_metadata = results.clone();
 
     // Read existing metadata to preserve hash
@@ -246,7 +260,7 @@ fn save_results(repo_env: &RepoEnvironment, results: &Object) -> ArgosResult<()>
     );
 
     let save100 = save_100_run_archive(&results_with_metadata, repo_env);
-    let savelate = save_latest_run(&results_with_metadata, repo_env);
+    let savelate = save_latest_run(&results_with_metadata, repo_env, env);
     match (save100, savelate) {
         (Ok(_), Ok(_)) => Ok(()),
         (Err(e1), Ok(_)) => Err(e1),
@@ -259,9 +273,13 @@ fn save_results(repo_env: &RepoEnvironment, results: &Object) -> ArgosResult<()>
 
 // repo_env.repo_tracking_xff (repo_tracking/{repo}.xff)
 // repo_env.repo_tracking_json (repo_tracking/{repo}.json)
-fn save_latest_run(results: &Object, repo_env: &RepoEnvironment) -> ArgosResult<()> {
-    let tmp_json_path = repo_env.repo_path.join(".tmp_file.json");
-    let tmp_xff_path = repo_env.repo_path.join(".tmp_file.xff");
+fn save_latest_run(
+    results: &Object,
+    repo_env: &RepoEnvironment,
+    env: &Environment,
+) -> ArgosResult<()> {
+    let tmp_json_path = env.argos_repo_tracking_path.join(".tmp_file.json");
+    let tmp_xff_path = env.argos_repo_tracking_path.join(".tmp_file.xff");
     mawu::write_pretty(&tmp_json_path, XffValue::from(results.clone()), 2)?;
     nabu::serde::write(&tmp_xff_path, XffValue::from(results.clone()))?;
 
@@ -280,8 +298,11 @@ fn save_100_run_archive(results: &Object, repo_env: &RepoEnvironment) -> ArgosRe
     nabu::serde::write(&tmp_xff_path, XffValue::from(results.clone()))
         .map_err(|err| ArgosError::IntegrateRepo(format!("Failed to save results: {err}",)))?;
 
-    rename(tmp_xff_path, repo_env.repo_history_dir.join(now))
-        .map_err(|err| ArgosError::IntegrateRepo(format!("Cannot rename!\nError: ’{err:#?}'")))?;
+    rename(
+        tmp_xff_path,
+        repo_env.repo_history_dir.join(format!("{now}.xff")),
+    )
+    .map_err(|err| ArgosError::IntegrateRepo(format!("Cannot rename!\nError: ’{err:#?}'")))?;
     // Prune to 100 files
     let mut files = std::fs::read_dir(&repo_env.repo_history_dir)
         .map_err(|e| ArgosError::IntegrateRepo(format!("Failed to read history dir: {e}")))?

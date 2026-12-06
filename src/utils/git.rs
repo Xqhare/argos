@@ -20,8 +20,10 @@ pub fn git_clone(repo_git_url: &str, repo_path: &Path) -> ArgosResult<String> {
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
-pub fn git_porcelain() -> ArgosResult<String> {
+pub fn git_porcelain(repo_path: &Path) -> ArgosResult<String> {
     let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo_path)
         .arg("status")
         .arg("--porcelain")
         .output()

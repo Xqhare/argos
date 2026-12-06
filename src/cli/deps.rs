@@ -104,7 +104,7 @@ fn make_final_output(
         }
     }
     if !all_git_untracked.is_empty() {
-        let mut tmp_str = "argos config --track -p".to_string();
+        let mut tmp_str = "argos config --track".to_string();
         for git_untracked in all_git_untracked {
             tmp_str.push(' ');
             tmp_str.push_str(&git_untracked);
