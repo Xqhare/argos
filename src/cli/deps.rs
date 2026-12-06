@@ -14,17 +14,17 @@ use crate::{
 };
 
 pub fn cli_deps<'c>(cli: &eshu::Cli<'c>, env: &mut Environment) -> ArgosResult<()> {
+    let (fin, kahns) = make_all_buckets(
+        &sort_repo_list(&get_repo_list_or_projects(cli, env), env)?,
+        env,
+    )?;
     println!(
         "{}",
-        make_final_output(
-            make_all_buckets(
-                &sort_repo_list(&get_repo_list_or_projects(cli, env), env)?,
-                env
-            )?,
-            env,
-            cli.is_flag_entered("missing")
-        )?
+        make_final_output(fin, env, cli.is_flag_entered("missing"))?
     );
+    println!();
+    println!("Project order of integration:");
+    println!("{kahns}");
     Ok(())
 }
 
@@ -120,12 +120,22 @@ fn make_final_output(
 fn make_all_buckets(
     sorted_repo_list: &Array,
     env: &Environment,
-) -> ArgosResult<Vec<(String, Vec<String>, Vec<String>)>> {
+) -> ArgosResult<(Vec<(String, Vec<String>, Vec<String>)>, String)> {
     let mut out = Vec::with_capacity(sorted_repo_list.len());
     for repo in sorted_repo_list {
         out.push(make_project_buckets(&repo.to_string(), env)?);
     }
-    Ok(out)
+    let kahns = {
+        let mut tmp_str = String::new();
+        for repo in sorted_repo_list {
+            tmp_str.push('-');
+            tmp_str.push(' ');
+            tmp_str.push_str(&repo.to_string());
+            tmp_str.push('\n');
+        }
+        tmp_str
+    };
+    Ok((out, kahns))
 }
 
 fn make_project_buckets(
