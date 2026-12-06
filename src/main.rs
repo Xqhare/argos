@@ -8,7 +8,8 @@
     clippy::too_many_arguments,
     clippy::cast_precision_loss,
     clippy::assigning_clones,
-    clippy::match_like_matches_macro
+    clippy::match_like_matches_macro,
+    reason = "At some point tackle these"
 )]
 use athena::text_layouter::TextLayouter;
 use eshu::MAX_HELP_TEXT_WIDTH;
