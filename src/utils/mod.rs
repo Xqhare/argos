@@ -109,16 +109,12 @@ pub fn was_updated(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
     };
     let mut overwrite = false;
     if let Some(date) = repo_metadata.get("last_run") {
-        let last_run = {
-            let tmp = match date.into_unix_timestamp() {
-                Some(x) => x,
-                None => {
-                    return Err(ArgosError::XffValue(
-                        "Last run must be a unix timestamp.".to_string(),
-                    ));
-                }
-            };
-            horae::Utc::from_timestamp(tmp)
+        let last_run = if let Some(date) = date.into_unix_timestamp() {
+            horae::Utc::from_timestamp(date)
+        } else {
+            return Err(ArgosError::XffValue(
+                "Last run must be a unix timestamp.".to_string(),
+            ));
         };
         // To spread the repo integration out over time if nothing has been committed
         // License and Cargo update should trigger every once in a while
@@ -182,7 +178,8 @@ pub fn validate_git_root(root: &str) -> bool {
     };
     root.starts_with("ssh://")
         || root.starts_with("https://")
-        || root.starts_with("http://") || is_user_at_host
+        || root.starts_with("http://")
+        || is_user_at_host
 }
 
 pub fn read_all_succeeded(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
@@ -206,7 +203,6 @@ pub fn read_all_succeeded(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
 ///
 /// Returns a string of the form `{uid}:{gid}`
 #[allow(clippy::similar_names)]
-pub fn get_uid_gid() -> ArgosResult<String> {
-    let output = format!("{}:{}", get_uid(), get_gid());
-    Ok(output)
+pub fn get_uid_gid() -> String {
+    format!("{}:{}", get_uid(), get_gid())
 }

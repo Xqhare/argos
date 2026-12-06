@@ -51,7 +51,8 @@ impl CleanFlags {
             || self.shared_cache
             || self.history
             || self.tracking
-            || self.purge || self.purge_all
+            || self.purge
+            || self.purge_all
     }
     pub fn all_inactive(&self) -> bool {
         !self.any_active()
@@ -91,10 +92,9 @@ pub fn cli_clean(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> 
     } else {
         println!("{del_rep}");
     }
-    if !dry_run && !yes_overwrite
-        && !get_user_confirmation() {
-            return Ok(());
-        }
+    if !dry_run && !yes_overwrite && !get_user_confirmation() {
+        return Ok(());
+    }
     if do_dry {
         let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
         dry_run_layouter.reserve(dry.len() + 5);
@@ -235,10 +235,13 @@ fn make_deletion_list(
         }
     }
     if clean_flags.purge_all {
-        let mut tmp = Vec::new();
-        tmp.push(make_deletion_entry(env.repo_list_path.clone())?);
-        tmp.push(make_deletion_entry(env.default_dockerfile_path.clone())?);
-        out.push((ARGOS_INTERNAL.to_string(), tmp));
+        out.push((
+            ARGOS_INTERNAL.to_string(),
+            vec![
+                make_deletion_entry(env.repo_list_path.clone())?,
+                make_deletion_entry(env.default_dockerfile_path.clone())?,
+            ],
+        ));
     }
     Ok(out)
 }

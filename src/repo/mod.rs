@@ -20,7 +20,7 @@ pub fn continuously_integrate_repo(
     failed_repos: &[String],
     skip_unchanged: bool,
     no_commit: bool,
-    steps: &Option<Vec<String>>,
+    steps: Option<&Vec<String>>,
     do_dry: bool,
     dry: &mut Vec<String>,
 ) -> bool {

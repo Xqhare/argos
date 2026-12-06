@@ -40,7 +40,7 @@ pub fn cli_run(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> {
         projects,
         skip_unchanged,
         no_commit,
-        &steps,
+        steps.as_ref(),
         do_dry,
         &mut dry,
     )?;

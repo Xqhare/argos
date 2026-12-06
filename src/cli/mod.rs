@@ -15,7 +15,7 @@ use crate::{
         status::{Status, cli_status},
     },
     env::Environment,
-    error::{ArgosResult, exit_codes::EXIT_ERR},
+    error::exit_codes::EXIT_ERR,
     make_repo_list, remove_lockfile,
     utils::sort_repo_list,
     write_lockfile,
@@ -29,8 +29,8 @@ mod logs;
 mod run;
 mod status;
 
-pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
-    let cli = make_cli(env)?.parse();
+pub fn cli(env: &mut Environment) {
+    let cli = make_cli(env).parse();
     write_lockfile(&env.lockfile);
     if let Some(inner_cli) = cli.get_subcommand_cli("run") {
         if let Err(err) = cli_run(inner_cli, env) {
@@ -67,9 +67,8 @@ pub fn cli(env: &mut Environment) -> Result<(), Box<dyn std::error::Error>> {
     if !remove_lockfile(&env.lockfile) {
         exit(EXIT_ERR)
     }
-    Ok(())
 }
-fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
+fn make_cli<'cli>(env: &mut Environment) -> CliBuilder<'cli> {
     let layouter = &mut env.layouter;
     let thoth = &env.thoth;
     let about = layouter
@@ -81,7 +80,7 @@ fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
         .render(thoth)
         .expect("Invalid text");
     layouter.clear();
-    Ok(Cli::new("Argos")
+    Cli::new("Argos")
         .with_author_and_publish_date(
             String::new(),
             Utc::now().to_rfc3339(), // Technically 'compile date'
@@ -95,11 +94,11 @@ fn make_cli<'cli>(env: &mut Environment) -> ArgosResult<CliBuilder<'cli>> {
         .add_command(Rc::new(Clean::new(env)))
         .add_command(Rc::new(Deps::new(env)))
         .add_command(Rc::new(Logs::new(env)))
-        .add_command(Rc::new(Status::new(env))))
+        .add_command(Rc::new(Status::new(env)))
 }
 
-fn eprint_and_exit(msg: String, env: &Environment) {
-    eprintln!("{msg}");
+fn eprint_and_exit<S: Into<String>>(msg: S, env: &Environment) {
+    eprintln!("{}", msg.into());
     let _ = remove_lockfile(&env.lockfile);
     exit(EXIT_ERR)
 }
@@ -133,7 +132,5 @@ fn get_repo_list_or_projects(cli: &eshu::Cli<'_>, env: &mut Environment) -> Arra
 #[test]
 fn validate_cli() {
     let cli = make_cli(&mut Environment::new().unwrap());
-    assert!(cli.is_ok());
-    let cli = cli.unwrap();
     cli.parse_custom(vec!["/invalid_testing_path/argos".to_string()]);
 }

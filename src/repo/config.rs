@@ -21,7 +21,7 @@ impl RepoConfig {
         repo_env: &RepoEnvironment,
         do_dry: bool,
         dry: &mut Vec<String>,
-        steps: &Option<Vec<String>>,
+        steps: Option<&Vec<String>>,
     ) -> ArgosResult<Self> {
         if repo_env.repo_advanced_config_path.exists() {
             if do_dry {
@@ -57,7 +57,7 @@ impl RepoConfig {
 
 fn deconstruct_basic_config(
     basic_config: &XffValue,
-    steps: &Option<Vec<String>>,
+    steps: Option<&Vec<String>>,
 ) -> ArgosResult<RepoConfig> {
     if let Some(array) = basic_config.into_array() {
         let array = if let Some(steps) = steps {
@@ -103,7 +103,7 @@ const FINAL_CMDS: [&str; 4] = ["clippy", "format", "license", "update"];
 
 fn deconstruct_advanced_config(
     advanced_config: &XffValue,
-    steps: &Option<Vec<String>>,
+    steps: Option<&Vec<String>>,
 ) -> ArgosResult<RepoConfig> {
     if let Some(config) = advanced_config.as_object() {
         let all_commands = all_commands();
@@ -202,7 +202,7 @@ fn deconstruct_advanced_config(
 ///
 /// Provides a default repo config;
 /// Pretends a `argus.json` exists with "all" as contents
-fn fallback_constructor(steps: &Option<Vec<String>>) -> RepoConfig {
+fn fallback_constructor(steps: Option<&Vec<String>>) -> RepoConfig {
     let commands = if let Some(steps) = steps {
         steps.clone()
     } else {

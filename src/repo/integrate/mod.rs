@@ -61,13 +61,7 @@ pub fn integrate_repo(
             .as_ref()
             .expect("Must be some if a dep failed")
             .iter()
-            .filter_map(|dep| {
-                if failed_repos.contains(dep) {
-                    Some(dep)
-                } else {
-                    None
-                }
-            })
+            .filter(|dep| failed_repos.contains(dep))
             .collect();
         let fails = {
             let mut str = "Tracked dependencies failed CI run.\nFailed deps:\n".to_string();
@@ -205,7 +199,10 @@ pub fn integrate_repo(
     }
 
     if do_dry {
-        dry.push("> Argos would now clean temporary data created during the integration run.".to_string());
+        dry.push(
+            "> Argos would now clean temporary data created during the integration run."
+                .to_string(),
+        );
     } else {
         // Handle cleanup
         let target_path = repo_env.repo_path.join("target");
@@ -241,11 +238,11 @@ fn save_results(
     // Read existing metadata to preserve hash
     if let Ok(xff) = nabu::serde::read(&repo_env.repo_tracking_xff)
         && let Some(obj) = xff.into_object()
-            && let Some(hash) = obj.get("hash")
-                && !results_with_metadata.contains_key("hash")
-            {
-                results_with_metadata.insert("hash".to_string(), hash.clone());
-            }
+        && let Some(hash) = obj.get("hash")
+        && !results_with_metadata.contains_key("hash")
+    {
+        results_with_metadata.insert("hash".to_string(), hash.clone());
+    }
     results_with_metadata.insert(
         "last_run",
         XffValue::from_unix_timestamp(horae::Utc::now().unix_timestamp()),
@@ -445,7 +442,7 @@ pub fn execute_in_docker(
         env.built_images.insert(target.image_tag.clone());
     }
 
-    let host_user = crate::utils::get_uid_gid()?;
+    let host_user = crate::utils::get_uid_gid();
     let repo_path = repo_env
         .repo_path
         .to_str()

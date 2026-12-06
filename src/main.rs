@@ -1,6 +1,15 @@
 #![warn(clippy::all)]
 #![warn(clippy::pedantic)]
-
+#![expect(
+    clippy::struct_excessive_bools,
+    clippy::unnecessary_debug_formatting,
+    clippy::type_complexity,
+    clippy::too_many_lines,
+    clippy::too_many_arguments,
+    clippy::cast_precision_loss,
+    clippy::assigning_clones,
+    clippy::match_like_matches_macro
+)]
 use athena::text_layouter::TextLayouter;
 use eshu::MAX_HELP_TEXT_WIDTH;
 use nabu::Array;
@@ -22,7 +31,7 @@ mod utils;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut env = Environment::new()?;
-    cli(&mut env)?;
+    cli(&mut env);
     Ok(())
 }
 
@@ -54,7 +63,7 @@ fn continuously_integrate(
     repos: Array,
     skip_unchanged: bool,
     no_commit: bool,
-    steps: &Option<Vec<String>>,
+    steps: Option<&Vec<String>>,
     do_dry: bool,
     dry: &mut Vec<String>,
 ) -> ArgosResult<()> {

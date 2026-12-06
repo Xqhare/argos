@@ -14,7 +14,6 @@ Argos expects the following tools to be available on the host system:
 
 - **Docker**: Used for executing all pipeline commands in isolation.
 - **Git**: Used for cloning, pulling, and committing changes.
-- **`id` utility**: Used to detect User and Group IDs for Docker user mapping.
 
 Additionally, ensure your host user has permissions to run Docker commands and that SSH keys are configured for Git operations if using SSH URLs.
 
