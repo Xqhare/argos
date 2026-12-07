@@ -11,6 +11,7 @@
     clippy::match_like_matches_macro,
     reason = "At some point tackle these"
 )]
+
 use athena::text_layouter::TextLayouter;
 use eshu::MAX_HELP_TEXT_WIDTH;
 use nabu::Array;
