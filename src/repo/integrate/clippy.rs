@@ -41,6 +41,7 @@ pub fn clippy_repo(
     args.push("clippy::all".to_string());
     args.push("-W".to_string());
     args.push("clippy::pedantic".to_string());
+    args.push("--allow-dirty".to_string());
 
     if do_dry {
         dry.push(format!(
