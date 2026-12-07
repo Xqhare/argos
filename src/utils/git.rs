@@ -149,6 +149,19 @@ pub fn git_commit(repo_path: &Path, command: &str, message: &str) -> ArgosResult
     if status.stdout.is_empty() {
         return Ok(());
     }
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo_path)
+        .arg("add")
+        .arg("-a")
+        .output()
+        .map_err(|e| ArgosError::Git(format!("Failed to add files to be committed: {e}")))?;
+    if !output.status.success() {
+        return Err(ArgosError::Git(format!(
+            "Failed to commit: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )));
+    }
 
     let message = format!("ArgosCI: {command}: {message}");
     let output = std::process::Command::new("git")
