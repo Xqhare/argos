@@ -258,7 +258,7 @@ pub fn render_project_text(
                         if let Some(err) = &record.setup_error {
                             list.list_member("Setup error:");
                             list.sublist(|sub| {
-                                sub.set_symbol(sub_bullet);
+                                sub.set_symbol('#');
                                 for line in err.lines() {
                                     sub.list_member(line);
                                 }
@@ -267,7 +267,7 @@ pub fn render_project_text(
                         if let Some(err) = &record.first_failed_command {
                             list.list_member("Failure details:");
                             list.sublist(|sub| {
-                                sub.set_symbol(sub_bullet);
+                                sub.set_symbol('#');
                                 for line in err.lines() {
                                     sub.list_member(line);
                                 }
@@ -277,7 +277,7 @@ pub fn render_project_text(
                         {
                             list.list_member("Failure details:");
                             list.sublist(|sub| {
-                                sub.set_symbol(sub_bullet);
+                                sub.set_symbol('#');
                                 for line in err.lines() {
                                     sub.list_member(line);
                                 }
