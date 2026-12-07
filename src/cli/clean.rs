@@ -209,7 +209,6 @@ fn make_deletion_list(
             if meta.is_dir() {
                 let more_tmp = entry.path().to_string_lossy().to_string();
                 let tmp: &Path = Path::new(more_tmp.trim());
-                println!("TMP: {:#?}", &tmp);
                 let size = get_dir_size(&tmp).map_err(|err| {
                     ArgosError::Cli(format!(
                         "Cannot get size of '{:#?}'.\nError: ’{err:#?}",
