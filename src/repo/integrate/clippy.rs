@@ -31,6 +31,7 @@ pub fn clippy_repo(
     if let Some(pos) = args.iter().position(|x| x == "--fix") {
         args.remove(pos);
     }
+    args.push("--allow-dirty".to_string());
     args.insert(0, "--fix".to_string());
 
     if !args.contains(&"--".to_string()) {
@@ -41,7 +42,6 @@ pub fn clippy_repo(
     args.push("clippy::all".to_string());
     args.push("-W".to_string());
     args.push("clippy::pedantic".to_string());
-    args.push("--allow-dirty".to_string());
 
     if do_dry {
         dry.push(format!(
