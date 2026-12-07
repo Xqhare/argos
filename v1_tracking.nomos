@@ -35,25 +35,26 @@
 		* If test already passed earlier in the pipeline, you don't need a pre-pass before every mutating step, and you only need the post-command cargo test if the command actually changed files (git status --porcelain is non-empty).
 - [/] Tests
 	- [ ] Test more :: everywhere (without touching the system really (no docker running etc))
+		- [ ] Update existing :: Some tests do touch the system I think, soooo... fix that.
 	- [x] License text building :: Does it do what it says in the doc? No tests to confirm
 - [x] Design Changes
 	- [x] Move to a full CLI tool :: @v1_refactor/cli_design.md for more details
 	- [x] Ignore the 1 minute sleep between repos 
 	- [x] License text :: Would probably be best to focus on one way of handling the years. Probably usinging hypens, instead of trying to detect between two styles and continuing them
 	- [x] Ignore the git commit hash check if a repo should be tested
-- [ ] Fixes on homelab
-	- [ ] (3) Fix automatic redeploy
+- [x] Fixes on homelab
+	- [x] (3) Fix automatic redeploy
 		* Should only be updating docker permissions (file perms for the repo)
-- [ ] Known limitations :: Or 'I wanna be done; I'll fix it later!'
+- [/] Known limitations :: Or 'I wanna be done; I'll fix it later!'
 	- [ ] Lockfile scope :: Lockfile should probably only guard commands that write files to disk in any way. ATM it locks for each command (multiple readers should be fine)
 	- [x] Clean command :: argos clean --shared-cache or --history exits with EXIT_USAGE unless --repos/--repo-target is also passed
 	- [/] Deps ::  Design called for printing Kahn execution order & requires edges from ArgosCI/config.json;
 		* current code parses Cargo.toml dependencies instead and never displays the Kahn order.
 		* It does now display the kahn order. No edges though
-- [ ] Needs to be fixed for finish
-	- [ ] Docs
+- [/] Needs to be fixed for finish
+	- [/] Docs
 		- [x] service :: @examples/argos.service needs updating to call 'argos run --idle --skip-unchanged'
 		- [ ] Outdated Readme
 		- [ ] Version bump :: 1.0.0 anyone?
-	- [ ] Clippy
-	- [ ] Autoredeploy fix
+	- [x] Clippy
+	- [x] Autoredeploy fix

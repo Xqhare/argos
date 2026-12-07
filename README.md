@@ -2,11 +2,29 @@
 
 Argos is a custom home-lab CI pipeline.
 
+It follows my "All code written by me or part of rust's standard library and libc" philosophy.
+You can learn more about that [here](https://blog.xqhare.net/posts/why_solve_problems/).
+
+For Argos to work best, one key assumption is made. Your workflow, setup and needs are the same as mine.
+
+That being said, Argos can be used in two ways:
+
+- On a home-lab / server
+- Locally on your machine
+
+## Assumptions
+
+- Most (if not all) of the projects you use Argos for are interdependent.
+- You use Argos for the entire depth of your code stack. (For me that means starting with `libc` and rusts standard lib up to full applications making use of most of my > 100k LoC codebase.)
+- Changes to the tracked 'upstream' projects should automatically trickle down. (And you want a single place to report any problems created by accident!)
+
 ## Naming
 
 Argos is named after the legendary faithful dog of Odysseus, who waits for his masters return to Ithaca for 20 years. Upon seing his master return home, Argos dies.
 
 The reason is simple: Just as his namesake, Argos will be left alone, faithfully doing what it was designed to do and wait for the seldom return of its master.
+
+Learn more about my naming scheme [here](https://blog.xqhare.net/posts/explaining_the_pantheon/).
 
 ## Prerequisites
 
@@ -14,6 +32,9 @@ Argos expects the following tools to be available on the host system:
 
 - **Docker**: Used for executing all pipeline commands in isolation.
 - **Git**: Used for cloning, pulling, and committing changes.
+    - External hosts are technically supported.
+    - Works with a local git server!
+    - The user running the Argos process must have valid credentials set up for whatever git solution you have.
 
 Additionally, ensure your host user has permissions to run Docker commands and that SSH keys are configured for Git operations if using SSH URLs.
 
@@ -21,30 +42,135 @@ Additionally, ensure your host user has permissions to run Docker commands and t
 
 `Argos` uses my [nomos](https://github.com/xqhare/nomos) project management system.
 
-The roadmap for this project can be found in the [nomos.md](nomos.md) file.
+The roadmap for this project can be found in the [nomos.nomos](./nomos.nomos) and [v1_tracking.nomos](./v1_tracking.nomos) files.
 
 All nomos files follow the syntax defined [here](https://github.com/Xqhare/nomos/blob/master/spec/).
 
 ## Usage
 
-Argos reads a list of repos from the `{dataDirectory}/argos/repo_list.json` file. If this file does not exist, Argos will automatically create it with a default empty configuration during its first run.
+After building Argos (You can figure it out, I belive in you!), move the binary into any directory of your choice.
 
-> **Note on `{dataDirectory}`:** On Linux, this is typically `$XDG_DATA_HOME` or `~/.local/share`.
+I symlink the binary into `/user/bin/` so I can just replace the bin in my home directory with a new one; It just works™!
 
-This file is a JSON object containing the git url root and a list of repo names.
-To change the git root url, provide a `git_root` key in the repo config.
+Argos is a CLI tool.
 
-Adding a repo to the CI pipeline is as simple as adding it to the `repos` array.
+Run `argos -h` or `argos --help` to see detailed information on each command and its flags.
+
+### First Run
+
+Argos will set up automatically when first run.
+
+Just execute the binary.
+
+### Setting up
+
+After the first run, update the configuration.
+
+If you are not me (and if I were you, you would know), use `argos config --git-root ssh://a_git_url` to define your git root.
+
+Then use `argos config --track project1 project2 …` to add projects from that git root to be tracked (and thus integrated as part of each CI run) by Argos.
+
+Again, refer to the `argos --help` output.
+
+#### Automatic CI Runs
+
+Use the provided `argos.service` and `argos.timer` files to set up a periodic automatic run of the full CI pipeline.
+
+If you don't use systemd, use something else.
+
+## Systemd Integration
+
+Argos provides a systemd service and timer for automated execution.
+
+### Installation
+
+1.  **Copy the files**:
+    ```bash
+    sudo cp argos.service argos.timer /etc/systemd/system/
+    ```
+
+2.  **Configure the service**:
+    Edit `/etc/systemd/system/argos.service` and ensure `ExecStart` points to your `argos` binary. You should also uncomment and set `User=` and `Group=` to your local user if you are not running as root.
+
+3.  **Enable the timer**:
+    ```bash
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now argos.timer
+    ```
+
+The default timer is set to run every day at **8:45 AM**. You can check the status and next scheduled run with:
+
+```bash
+systemctl list-timers argos.timer
+```
+
+### Per Project Configuration
+
+Each project requires a `ArgosCI` directory in its root.
+
+#### Basic configuration
+
+Basic configuration is provided in a file called `argos.json` stored inside the `ArgosCI` directory. It is a simple array of commands to run:
+
+```json
+[
+  "test",
+  "build"
+]
+```
+
+#### Advanced configuration
+
+For more control, use `config.json` inside the `ArgosCI` directory:
 
 ```json
 {
-  "git_root": "ssh://git@server:2222/Xqhare/",
-  "repos": [
-    "nabu",
-    "athena"
-  ]
+  "requires": ["nabu", "athena"],
+  "test": {
+    "args": ["--all-features", "--locked"],
+    "requires_ext": true
+  },
+  "clippy": {
+    "args": ["--", "-D", "warnings"]
+  },
+  "all": null
 }
 ```
+
+> [!NOTE] Because Argos is quite stupid, it will only consider a tracked project to be a dependency of another if it is declared in the project configuration file.
+
+- **requires**: A list of repositories that must pass their CI before this repository is integrated.
+- **args**: Custom arguments passed directly to the `cargo` command.
+- **requires_ext**: If `true`, the command **must** find a repository-specific Dockerfile in `ArgosCI/` or it will fail. This prevents silent fallbacks to the default system Dockerfile.
+- **all**: If present, runs all supported commands.
+
+#### Argos Directory Structure Inside a Repository
+
+The example below contains all the files Argos can read from inside a repository.
+
+```text
+[Repository Root]
+└── ArgosCI/
+    ├── argos.json
+    ├── config.json
+    ├── Dockerfile
+    └── {command}/
+        └── Dockerfile
+```
+
+#### Supported Commands
+
+- `test` - Runs `cargo test`
+- `examples-test` - Runs `cargo test --examples`
+- `build` - Runs `cargo build`
+- `doc` - Runs `cargo doc --no-deps`
+- `doc-test` - Runs `cargo test --doc`
+- `clippy` - Runs `cargo clippy --fix`. Note: This command always enforces `clippy::all` and `clippy::pedantic` lints.
+- `format` - Runs `cargo fmt`
+- `update` - Runs `cargo update`
+- `license` (**Local**): Updates MIT license years based on git history. Supports files called `LICENSE` and `LICENSE-MIT`. Only works with MIT licenses.
+
+> [!NOTE] **`clippy`, `format`, `license` and `update`**: These commands are run after the test pipeline. Changes are only committed and pushed if the tests pass after the modification.
 
 ## Docker Integration
 
@@ -68,96 +194,22 @@ Argos searches for Dockerfiles in the following order:
 
 Argos automatically creates a `Dockerfile.default` based on `rust:latest` if it doesn't exist. You can find a template in the root of the Argos repository named `sample.Dockerfile`.
 
-## Process Prioritization
-
-To ensure that Argos does not interfere with the responsiveness of your home-lab or development environment, it automatically configures itself to run with **Idle** priority:
-
-- **CPU Scheduling**: Uses `SCHED_IDLE`, the lowest possible priority.
-- **I/O Priority**: Uses `IDLE` class, ensuring it only performs disk operations when the system is otherwise quiet.
-
-## Repo specific configuration
-
-Every repo may provide further configuration for Argos. These must be stored in a directory called `ArgosCI` in the root of the repo.
-
-### Basic configuration
-
-Basic configuration is provided in a file called `argos.json` stored inside the `ArgosCI` directory. It is a simple array of commands to run:
-
-```json
-[
-  "test",
-  "build"
-]
-```
-
-### Advanced configuration
-
-For more control, use `config.json` inside the `ArgosCI` directory:
-
-```json
-{
-  "requires": ["nabu", "athena"],
-  "test": {
-    "args": ["--all-features", "--locked"],
-    "requires_ext": true
-  },
-  "clippy": {
-    "args": ["--", "-D", "warnings"]
-  },
-  "all": null
-}
-```
-
-- **requires**: A list of repositories that must pass their CI before this repository is integrated.
-- **args**: Custom arguments passed directly to the `cargo` command.
-- **requires_ext**: If `true`, the command **must** find a repository-specific Dockerfile in `ArgosCI/` or it will fail. This prevents silent fallbacks to the default system Dockerfile.
-- **all**: If present, runs all supported commands.
-
-### Supported Commands
-
-- `test` - Runs `cargo test`
-- `examples-test` - Runs `cargo test --examples`
-- `build` - Runs `cargo build`
-- `doc` - Runs `cargo doc --no-deps`
-- `doc-test` - Runs `cargo test --doc`
-- `clippy` - Runs `cargo clippy --fix`. Note: This command always enforces `clippy::all` and `clippy::pedantic` lints.
-- `format` - Runs `cargo fmt`
-- `update` - Runs `cargo update`
-- `license` (**Local**): Updates MIT license years based on git history. Supports files called `LICENSE` and `LICENSE-MIT`. Only works with MIT licenses.
-
-> **Note on `clippy`, `format`, `license` and `update`**: These commands are run after the test pipeline. Changes are only committed and pushed if the tests pass after the modification.
-
-### Automatic Cleanup
+## Automatic Cleanup
 
 To prevent disk space exhaustion, Argos automatically runs `cargo clean` inside the Docker container for a repository if:
 - Any command in the integration pipeline fails.
 - The `target/` directory for that repository exceeds **2 GB**.
 
-## Output
 
-The output for the latest run of each repository is saved in:
+## Process Prioritization
 
-- **JSON Report:** `{dataDirectory}/argos/repo_tracking/{repo}.json`
-- **XFF Data:** `{dataDirectory}/argos/repo_tracking/{repo}.xff`
+To ensure that Argos does not interfere with the responsiveness of your home-lab or development environment, Argos can be configured to run with **Idle** priority:
 
-Historical data for the last 100 runs is maintained in:
-`{dataDirectory}/argos/repo_tracking/{repo}/{dateTime}.xff`
+`argos run --idle`
 
-## Argos Directory Structure inside a repository
+## Internal Design
 
-The example below contains all the files Argos can read from inside a repository.
-
-```text
-[Repository Root]
-└── ArgosCI/
-    ├── argos.json
-    ├── config.json
-    ├── Dockerfile
-    └── {command}/
-        └── Dockerfile
-```
-
-## Argos Directory Structure
+### Argos Directory Structure
 
 ```text
 [Data Directory] (usually ~/.local/share)
@@ -177,30 +229,15 @@ The example below contains all the files Argos can read from inside a repository
             └── Dockerfile
 ```
 
-## Systemd Integration
+### Output
 
-Argos provides a systemd service and timer for automated execution.
+The output for the latest run of each repository is saved in:
 
-### Installation
+- **JSON Report:** `{dataDirectory}/argos/repo_tracking/{repo}.json`
+- **XFF Data:** `{dataDirectory}/argos/repo_tracking/{repo}.xff`
 
-1.  **Copy the files**:
-    ```bash
-    sudo cp argos.service argos.timer /etc/systemd/system/
-    ```
-
-2.  **Configure the service**:
-    Edit `/etc/systemd/system/argos.service` and ensure `ExecStart` points to your `argos` binary. You should also uncomment and set `User=` and `Group=` to your local user if you are not running as root.
-
-3.  **Enable the timer**:
-    ```bash
-    sudo systemctl daemon-reload
-    sudo systemctl enable --now argos.timer
-    ```
-
-The default timer is set to run every day at **8:45 AM**. You can check the status and next scheduled run with:
-```bash
-systemctl list-timers argos.timer
-```
+Historical data for the last 100 runs is maintained in:
+`{dataDirectory}/argos/repo_tracking/{repo}/{dateTime}.xff`
 
 ---
 
