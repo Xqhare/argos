@@ -130,6 +130,7 @@ fn get_repo_list_or_projects(cli: &eshu::Cli<'_>, env: &mut Environment) -> Arra
 }
 
 #[test]
+#[ignore = "CI doesn't have a `.local` in its simulated env"]
 fn validate_cli() {
     let cli = make_cli(&mut Environment::new().unwrap());
     cli.parse_custom(vec!["/invalid_testing_path/argos".to_string()]);

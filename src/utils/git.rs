@@ -128,7 +128,6 @@ pub fn latest_git_commit_year(repo_path: &Path) -> ArgosResult<String> {
 ///
 /// # Arguments
 /// * `repo_path` - Path to repo
-/// * `command` - Command
 /// * `message` - Message
 ///
 /// These are used to generate the commit message:
@@ -136,7 +135,7 @@ pub fn latest_git_commit_year(repo_path: &Path) -> ArgosResult<String> {
 ///
 /// # Returns
 /// Returns `Ok` if successful
-pub fn git_commit(repo_path: &Path, command: &str, message: &str) -> ArgosResult<()> {
+pub fn git_commit(repo_path: &Path, message: &str) -> ArgosResult<()> {
     // Check if there are changes to commit
     let status = std::process::Command::new("git")
         .arg("-C")
@@ -163,7 +162,7 @@ pub fn git_commit(repo_path: &Path, command: &str, message: &str) -> ArgosResult
         )));
     }
 
-    let message = format!("ArgosCI: {command}: {message}");
+    let message = format!("ArgosCI: {message}");
     let output = std::process::Command::new("git")
         .arg("-C")
         .arg(repo_path)

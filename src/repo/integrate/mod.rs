@@ -136,11 +136,7 @@ pub fn integrate_repo(
                     dry.push("> Argos would now push all changes.".to_string());
                 }
             } else if !no_commit {
-                git_commit(
-                    &repo_env.repo_path,
-                    "All CI passes OK",
-                    "Automated changes added & tested.",
-                )?;
+                git_commit(&repo_env.repo_path, "Automated changes added & tested.")?;
                 git_push(&repo_env.repo_path)?;
             } else if !git_porcelain(&repo_env.repo_path)?.is_empty() {
                 git_restore(&repo_env.repo_path)?;
