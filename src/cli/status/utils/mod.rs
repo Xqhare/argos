@@ -594,8 +594,7 @@ fn parse_run_record_opt(
             let output = step_obj
                 .get("output")
                 .and_then(XffValue::as_string)
-                .map(ToString::to_string)
-                .unwrap_or_default();
+                .map_or_default(ToString::to_string);
             steps.push(StepResult {
                 name: key.clone(),
                 success: *success,

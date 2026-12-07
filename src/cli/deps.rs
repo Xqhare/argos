@@ -107,7 +107,7 @@ fn make_final_output(
         let mut tmp_str = "argos config --track".to_string();
         for git_untracked in all_git_untracked {
             tmp_str.push(' ');
-            tmp_str.push_str(&git_untracked.trim());
+            tmp_str.push_str(git_untracked.trim());
         }
         layouter.blank_line()
             .line("To add all untracked git repositories use the command below. This assumes all git repositories to be part of your configured git-root.")

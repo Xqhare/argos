@@ -77,7 +77,7 @@ pub fn cli_clean(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> 
         if dry_run {
             (Vec::<String>::with_capacity(128), true)
         } else {
-            (Vec::with_capacity(0), false)
+            (Vec::new(), false)
         }
     };
     let list = make_deletion_list(env, &gather_project_files(&projects, env)?, &clean_flags)?;

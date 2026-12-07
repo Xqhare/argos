@@ -144,10 +144,7 @@ pub fn was_updated(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
     } else {
         overwrite = true;
     }
-    if &latest_hash == previous_hash && !overwrite {
-        return Ok(false);
-    }
-    Ok(true)
+    Ok(!(&latest_hash == previous_hash && !overwrite))
 }
 
 /// Recursively calculates the size of a directory in bytes

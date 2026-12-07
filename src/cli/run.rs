@@ -30,7 +30,7 @@ pub fn cli_run(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> {
         if cli.is_flag_entered("dry-run") {
             (Vec::<String>::with_capacity(128), true)
         } else {
-            (Vec::with_capacity(0), false)
+            (Vec::new(), false)
         }
     };
     let no_commit = cli.is_flag_entered("no-commit");
