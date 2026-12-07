@@ -32,7 +32,9 @@ mod utils;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut env = Environment::new()?;
+
     cli(&mut env);
+
     Ok(())
 }
 
