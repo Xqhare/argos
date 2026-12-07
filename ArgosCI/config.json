@@ -1,10 +1,8 @@
 {
-  "all": true,
   "build":  {},
   "test": {},
   "examples-test": {},
   "doc": {},
-  "doc-test": {},
   "clippy": {},
   "format": {},
   "update": {},
