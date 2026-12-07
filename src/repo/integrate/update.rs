@@ -3,7 +3,7 @@ use crate::{
     error::ArgosResult,
     repo::{
         config::RepoConfig,
-        integrate::{get_repo_args, run_test_and_commit},
+        integrate::{get_repo_args, run_cargo_cmd},
     },
 };
 
@@ -17,17 +17,22 @@ use crate::{
 /// # Returns
 /// Returns a boolean indicating if the updating was successful and a string containing the output
 pub fn update_repo(
-    env: &Environment,
+    env: &mut Environment,
     repo_env: &RepoEnvironment,
     repo_config: &RepoConfig,
+    do_dry: bool,
+    dry: &mut Vec<String>,
 ) -> ArgosResult<(bool, String)> {
     let args = get_repo_args(repo_config, "update");
-    run_test_and_commit(
-        env,
-        repo_env,
-        repo_config,
-        "update",
-        args,
-        "ran cargo update",
-    )
+    if do_dry {
+        dry.push(format!(
+            "> Argos would now run 'cargo update' with the arguments '{args:#?}'."
+        ));
+        Ok((
+            true,
+            "Command not run; '--dry-run' passed in, skipping all execution.".to_string(),
+        ))
+    } else {
+        run_cargo_cmd(env, repo_env, repo_config, "update", "update", args)
+    }
 }

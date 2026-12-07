@@ -17,10 +17,22 @@ use crate::{
 /// # Returns
 /// Returns a boolean indicating if the build was successful and a string containing the output
 pub fn build_repo(
-    env: &Environment,
+    env: &mut Environment,
     repo_env: &RepoEnvironment,
     repo_config: &RepoConfig,
+    do_dry: bool,
+    dry: &mut Vec<String>,
 ) -> ArgosResult<(bool, String)> {
     let args = get_repo_args(repo_config, "build");
-    run_cargo_cmd(env, repo_env, repo_config, "build", args)
+    if do_dry {
+        dry.push(format!(
+            "> Argos would now run 'cargo build' with the arguments '{args:#?}'."
+        ));
+        Ok((
+            true,
+            "Command not run; '--dry-run' passed in, skipping all execution.".to_string(),
+        ))
+    } else {
+        run_cargo_cmd(env, repo_env, repo_config, "build", "build", args)
+    }
 }

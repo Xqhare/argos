@@ -1,10 +1,8 @@
-use nabu::{Object, XffValue};
-
 use crate::{
     env::RepoEnvironment,
-    error::{ArgosError, ArgosResult},
+    error::ArgosResult,
     utils::{
-        git::{git_clone, git_pull, latest_git_hash},
+        git::{git_clone, git_pull},
         was_updated,
     },
 };
@@ -17,23 +15,45 @@ use crate::{
 ///
 /// # Returns
 /// Returns a boolean indicating if the repo was updated
-pub fn setup_repo(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
+pub fn setup_repo(
+    repo_env: &RepoEnvironment,
+    skip_unchanged: bool,
+    do_dry: bool,
+    dry: &mut Vec<String>,
+) -> ArgosResult<bool> {
+    if do_dry {
+        dry.push(format!("Setting up repo '{}'.", repo_env.repo));
+    }
     if repo_env.repo_path.join(".git").exists() {
-        if !was_updated(repo_env)? {
+        if do_dry {
+            dry.push("Repo exists locally.".to_string());
+        }
+        if skip_unchanged && !was_updated(repo_env)? {
+            if do_dry {
+                dry.push("No changes to repo detected (Git hash is the same).\n'--skip-unchanged' flag set, skipping repo.".to_string());
+            }
             return Ok(false);
         }
-        git_pull(&repo_env.repo_path)?;
+        if do_dry {
+            dry.push("Repo changes detected (Git hash changed).".to_string());
+            dry.push(format!(
+                "> Argos would now pull the changes from: '{:#?}'",
+                repo_env.repo_path
+            ));
+        } else {
+            git_pull(&repo_env.repo_path)?;
+        }
+    } else if do_dry {
+        dry.push("Repo not set up locally.".to_string());
+        dry.push(format!(
+            "> Argos would now clone the repo from: '{:#?}'",
+            repo_env.repo_path
+        ));
     } else {
-        setup_new_repo(repo_env)?;
+        let _ = git_clone(&repo_env.repo_git_url, &repo_env.repo_path)?;
+    }
+    if do_dry {
+        dry.push("Setting up repo OK.".to_string());
     }
     Ok(true)
-}
-
-fn setup_new_repo(repo_env: &RepoEnvironment) -> ArgosResult<()> {
-    let _ = git_clone(&repo_env.repo_git_url, &repo_env.repo_path);
-    let latest_hash = latest_git_hash(&repo_env.repo_path)?;
-    let metadata = Object::from(vec![("hash".to_string(), XffValue::String(latest_hash))]);
-    nabu::serde::write(&repo_env.repo_tracking_xff, XffValue::from(metadata))
-        .map_err(|e| ArgosError::Xff(e.to_string()))?;
-    Ok(())
 }

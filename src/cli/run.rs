@@ -1,0 +1,204 @@
+use std::process::exit;
+
+use athena::{
+    process::{IoNiceClass, SchedulerPolicy, set_ionice_value, set_scheduler},
+    text_layouter::TextLayouter,
+};
+use eshu::{CliCommand, CliFlag, MAX_HELP_TEXT_WIDTH, Store};
+use thoth::Thoth;
+
+use crate::{
+    cli::{flags::run_flags, get_repo_list_or_projects},
+    continuously_integrate,
+    env::Environment,
+    error::{ArgosError, ArgosResult, exit_codes::EXIT_USAGE},
+    remove_lockfile,
+};
+
+pub fn cli_run(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> {
+    let projects = get_repo_list_or_projects(cli, env);
+    if cli.is_flag_entered("idle") {
+        setup_process().map_err(|err| {
+            ArgosError::Cli(format!(
+                "Cannot setup process with 'IDLE' scheduler.\n\nError: '{err}'"
+            ))
+        })?;
+    }
+    let skip_unchanged = cli.is_flag_entered("skip-unchanged");
+
+    let (mut dry, do_dry) = {
+        if cli.is_flag_entered("dry-run") {
+            (Vec::<String>::with_capacity(128), true)
+        } else {
+            (Vec::with_capacity(0), false)
+        }
+    };
+    let no_commit = cli.is_flag_entered("no-commit");
+    let steps = get_steps(cli, env);
+    continuously_integrate(
+        env,
+        projects,
+        skip_unchanged,
+        no_commit,
+        steps.as_ref(),
+        do_dry,
+        &mut dry,
+    )?;
+    if do_dry {
+        let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        dry_run_layouter.reserve(dry.len() + 5);
+        dry_run_layouter
+            .line("Argos is doing a 'dry-run'. No changes will be made.")
+            .blank_line()
+            .line("Actions Argos *would* have taken are prepended with a '>'.")
+            .line("E.g. '> Argos would now clone the repo …'.")
+            .blank_line();
+        for entry in dry {
+            dry_run_layouter.line(entry);
+        }
+        let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
+        println!("{text}");
+        return Ok(());
+    }
+    Ok(())
+}
+
+fn setup_process() -> ArgosResult<()> {
+    if let Err(e) = set_scheduler(SchedulerPolicy::Idle, 19) {
+        return Err(ArgosError::SetupProcess(format!(
+            "Failed to set scheduler: {e}"
+        )));
+    }
+    if let Err(e) = set_ionice_value(IoNiceClass::Idle, 0) {
+        return Err(ArgosError::SetupProcess(format!(
+            "Failed to set ionice value: {e}"
+        )));
+    }
+    Ok(())
+}
+fn get_steps(cli: &eshu::Cli<'_>, env: &mut Environment) -> Option<Vec<String>> {
+    let mut tmp: Vec<String> = Vec::with_capacity(9);
+    if cli.is_flag_entered("steps") {
+        let stored = cli
+            .get_flag_store("steps")
+            .expect("Eshu ensures a required Store to have a store");
+        match stored {
+            Store::Value(ary) => {
+                let valid_steps: [&str; 10] = [
+                    "all",
+                    "build",
+                    "test",
+                    "examples-test",
+                    "doc",
+                    "doc-test",
+                    "clippy",
+                    "format",
+                    "update",
+                    "license",
+                ];
+                for entry in ary {
+                    if valid_steps.contains(&entry.as_str()) {
+                        if entry == "all" {
+                            tmp.clear();
+                            tmp.extend(
+                                valid_steps[1..]
+                                    .iter()
+                                    .map(std::string::ToString::to_string)
+                                    .collect::<Vec<String>>(),
+                            );
+                            break;
+                        }
+                        tmp.push(entry.clone());
+                    } else {
+                        env.layouter.clear();
+                        let steps_flag = cli.get_flag("steps").expect("Must exist");
+                        let err = env
+                            .layouter
+                            .line(format!("'{entry}' is not a valid step."))
+                            .blank_line()
+                            .line("Available steps:")
+                            .indented(|ind| {
+                                ind.list(|list| {
+                                    list.list_member("all")
+                                        .list_member("build")
+                                        .list_member("test")
+                                        .list_member("examples-test")
+                                        .list_member("doc")
+                                        .list_member("doc-test")
+                                        .list_member("clippy")
+                                        .list_member("format")
+                                        .list_member("update")
+                                        .list_member("license");
+                                });
+                            })
+                            .line(steps_flag.make_help())
+                            .render(&env.thoth)
+                            .expect("Must be valid utf");
+                        eprintln!("{err}");
+                        remove_lockfile(&env.lockfile);
+                        exit(EXIT_USAGE)
+                    }
+                }
+            }
+            _ => {
+                unreachable!(
+                    "Eshu ensures that the return cannot be `KeyValue` (`StoreType::Value`) or `Exists` (store is required)"
+                )
+            }
+        }
+    }
+    if tmp.is_empty() { None } else { Some(tmp) }
+}
+
+pub struct Run {
+    flags: Vec<CliFlag>,
+    about: String,
+}
+
+impl Run {
+    pub fn new(env: &mut Environment) -> Run {
+        let layouter = &mut env.layouter;
+        let thoth = &env.thoth;
+        let flags = run_flags(layouter, thoth);
+        layouter.clear();
+        let about = make_about(layouter, thoth);
+        layouter.clear();
+        Run { flags, about }
+    }
+}
+
+fn make_about(layouter: &mut TextLayouter, thoth: &Thoth) -> String {
+    layouter.clear();
+    layouter
+        .line("This command is the only way to start any run of the CI pipeline.")
+        .line("It is used for manual and automatic execution.")
+        .blank_line()
+        .header("Manual execution")
+        .blank_line()
+        .line("Use 'argos run' for a full execution of all configured steps on all projects.")
+        .line("Consider the use of '--skip-unchanged' to skip projects that have not change since their last run, or '--dry-run' to see what would happen and why.")
+        .blank_line()
+        .header("Automatic execution")
+        .blank_line()
+        .line("Invoke 'argos run --idle --skip-unchanged' when running the CI pipeline automatically.")
+    .render(thoth).unwrap()
+}
+
+impl<'c> CliCommand<'c> for Run {
+    fn name(&self) -> String {
+        "run".to_string()
+    }
+    fn short_about(&self) -> String {
+        "Runs the argos CI pipeline for all tracked projects.".to_string()
+    }
+    fn long_about(&self) -> String {
+        self.about.clone()
+    }
+    fn flags(&self) -> &Vec<CliFlag> {
+        &self.flags
+    }
+    fn subcommands(&self) -> Vec<std::rc::Rc<dyn CliCommand<'c>>> {
+        vec![]
+    }
+    fn execute(&self, _cli: &eshu::Cli<'c>) {}
+}

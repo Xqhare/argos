@@ -1,0 +1,319 @@
+use std::{
+    fs::{self, File, remove_dir_all, remove_file},
+    io::stdin,
+    path::PathBuf,
+};
+
+use athena::text_layouter::{TextLayouter, bullet_chars::unicode::TRIANGULAR_BULLET};
+use eshu::{CliCommand, CliFlag, MAX_HELP_TEXT_WIDTH};
+use nabu::Array;
+use thoth::Thoth;
+
+use crate::{
+    cli::{flags::clean_flags, get_repo_list_or_projects},
+    env::{Environment, RepoEnvironment},
+    error::{ArgosError, ArgosResult},
+    utils::{cast_size_in_bytes_up, get_dir_size},
+};
+
+struct CleanFlags {
+    pub(crate) repos: bool,
+    pub(crate) repo_target: bool,
+    pub(crate) shared_cache: bool,
+    pub(crate) history: bool,
+    pub(crate) tracking: bool,
+    pub(crate) purge: bool,
+    pub(crate) purge_all: bool,
+}
+
+impl CleanFlags {
+    pub fn new(cli: &eshu::Cli<'_>) -> CleanFlags {
+        let repos = cli.is_flag_entered("repos");
+        let repo_target = cli.is_flag_entered("repo-target");
+        let shared_cache = cli.is_flag_entered("shared-cache");
+        let history = cli.is_flag_entered("history");
+        let tracking = cli.is_flag_entered("tracking");
+        let purge = cli.is_flag_entered("purge");
+        let purge_all = cli.is_flag_entered("purge-all");
+        CleanFlags {
+            repos,
+            repo_target,
+            shared_cache,
+            history,
+            tracking,
+            purge,
+            purge_all,
+        }
+    }
+    pub fn any_active(&self) -> bool {
+        self.repos
+            || self.repo_target
+            || self.shared_cache
+            || self.history
+            || self.tracking
+            || self.purge
+            || self.purge_all
+    }
+    pub fn all_inactive(&self) -> bool {
+        !self.any_active()
+    }
+}
+
+pub fn cli_clean(cli: &eshu::Cli<'_>, env: &mut Environment) -> ArgosResult<()> {
+    let projects = get_repo_list_or_projects(cli, env);
+    let clean_flags = CleanFlags::new(cli);
+    let dry_run = cli.is_flag_entered("dry-run");
+    let yes_overwrite = cli.is_flag_entered("yes");
+    if clean_flags.all_inactive() {
+        println!();
+        println!(
+            "The clean subcommand requires the use of at least one flag to specify what data to delete."
+        );
+        println!();
+        cli.print_help();
+        return Ok(());
+    }
+    let (mut dry, do_dry) = {
+        if dry_run {
+            (Vec::<String>::with_capacity(128), true)
+        } else {
+            (Vec::with_capacity(0), false)
+        }
+    };
+    let list = make_deletion_list(env, &gather_project_files(&projects, env)?, &clean_flags)?;
+    let del_rep = build_deletion_report(&list, &mut env.layouter, &env.thoth);
+    if do_dry {
+        dry.push(del_rep);
+        dry.push(
+            "> Argos would now ask for user confirmation (if the --yes flag was not used)."
+                .to_string(),
+        );
+        dry.push("> Argos would then delete all files listed.".to_string());
+    } else {
+        println!("{del_rep}");
+    }
+    if !dry_run && !yes_overwrite && !get_user_confirmation() {
+        return Ok(());
+    }
+    if do_dry {
+        let mut dry_run_layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+        dry_run_layouter.reserve(dry.len() + 5);
+        dry_run_layouter
+            .line("Argos is doing a 'dry-run'. No changes will be made.")
+            .blank_line()
+            .line("Actions Argos *would* have taken are prepended with a '>'.")
+            .line("E.g. '> Argos would now clean …'.")
+            .blank_line();
+        for entry in dry {
+            dry_run_layouter.line(entry);
+        }
+        let text = dry_run_layouter.render(&env.thoth).expect("Invalid utf");
+        println!("{text}");
+    } else {
+        for project in list {
+            for file in &project.1 {
+                if file.0.exists() {
+                    let fd = File::open(file.0.clone()).map_err(|err| {
+                        ArgosError::Cli(format!("Cannot get file handle.\nError: '{err:#?}'"))
+                    })?;
+                    let meta = fd.metadata().map_err(|err| {
+                        ArgosError::Cli(format!("Cannot get file handle.\nError: '{err:#?}'"))
+                    })?;
+                    if meta.is_dir() {
+                        remove_dir_all(file.0.clone()).map_err(|err| {
+                            ArgosError::Cli(format!(
+                                "Cannot delete directory '{:#?}'.\nError: '{err:#?}'",
+                                file.0
+                            ))
+                        })?;
+                    } else if meta.is_file() {
+                        remove_file(file.0.clone()).map_err(|err| {
+                            ArgosError::Cli(format!(
+                                "Cannot delete file '{:#?}'.\nError: '{err:#?}'",
+                                file.0
+                            ))
+                        })?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn build_deletion_report(
+    del_list: &Vec<(String, Vec<(PathBuf, String, u64)>)>,
+    layouter: &mut TextLayouter,
+    thoth: &Thoth,
+) -> String {
+    layouter.clear();
+    layouter.line("Impacted files:");
+    let mut total = 0u64;
+    layouter.list(|list| {
+        for entry in del_list {
+            list.list_member(entry.0.clone()).sublist(|sub| {
+                sub.set_symbol(TRIANGULAR_BULLET);
+                let mut sub_total = 0u64;
+                for file in &entry.1 {
+                    sub.list_member(format!("'{:#?}' with size: '{}'", file.0, file.1));
+                    sub_total += file.2;
+                }
+                sub.list_member(format!("Total size: {}", cast_size_in_bytes_up(sub_total)));
+                total += sub_total;
+            });
+        }
+    });
+    layouter.line(format!(
+        "Will free {} of space.",
+        cast_size_in_bytes_up(total)
+    ));
+    layouter.render(thoth).expect("Invalid utf")
+}
+
+/// Returns `Vec<(Source/Owner, Vec<(FilePath, FileSize)>)>`
+///
+/// The `FileSize` is transformed to an appropriate scale for display.
+fn make_deletion_list(
+    env: &Environment,
+    project_files: &Vec<RepoEnvironment>,
+    clean_flags: &CleanFlags,
+) -> ArgosResult<Vec<(String, Vec<(PathBuf, String, u64)>)>> {
+    fn make_deletion_entry(path: PathBuf) -> ArgosResult<(PathBuf, String, u64)> {
+        let file_size = if path.is_dir() {
+            get_dir_size(&path)
+        } else {
+            path.metadata().map(|m| m.len())
+        }
+        .map_err(|err| {
+            ArgosError::Cli(format!("Cannot get size of '{path:#?}'.\nError: ’{err:#?}"))
+        })?;
+        Ok((path, cast_size_in_bytes_up(file_size), file_size))
+    }
+    const ARGOS_INTERNAL: &str = "Argos internal storage";
+    let mut out: Vec<(String, Vec<(PathBuf, String, u64)>)> =
+        Vec::with_capacity(project_files.len());
+    if clean_flags.shared_cache || clean_flags.purge || clean_flags.purge_all {
+        out.push((
+            ARGOS_INTERNAL.to_string(),
+            vec![make_deletion_entry(env.argos_cargo_cache_path.clone())?],
+        ));
+    }
+    if (clean_flags.history || clean_flags.purge_all) && !clean_flags.tracking {
+        let mut paths = Vec::new(); // Consider starting cap of total tracked project amount
+        let tracking_dir = fs::read_dir(&env.argos_repo_tracking_path)
+            .map_err(|e| ArgosError::Clean(e.to_string()))?;
+        for entry in tracking_dir.flatten() {
+            let meta = entry
+                .metadata()
+                .map_err(|e| ArgosError::Clean(e.to_string()))?;
+            if meta.is_dir() {
+                let size = get_dir_size(&entry.path()).map_err(|err| {
+                    ArgosError::Cli(format!(
+                        "Cannot get size of '{:#?}'.\nError: ’{err:#?}",
+                        entry.path()
+                    ))
+                })?;
+                paths.push((entry.path(), cast_size_in_bytes_up(size), size));
+            }
+        }
+        out.push((ARGOS_INTERNAL.to_string(), paths));
+    }
+    if clean_flags.tracking || clean_flags.purge_all {
+        out.push((
+            ARGOS_INTERNAL.to_string(),
+            vec![make_deletion_entry(env.argos_repo_tracking_path.clone())?],
+        ));
+    }
+    if clean_flags.repos || clean_flags.purge || clean_flags.purge_all || clean_flags.repo_target {
+        for project in project_files {
+            let path = if clean_flags.repos || clean_flags.purge || clean_flags.purge_all {
+                project.repo_path.clone()
+            } else {
+                project.repo_path.join("target")
+            };
+            out.push((project.repo.clone(), vec![make_deletion_entry(path)?]));
+        }
+    }
+    if clean_flags.purge_all {
+        out.push((
+            ARGOS_INTERNAL.to_string(),
+            vec![
+                make_deletion_entry(env.repo_list_path.clone())?,
+                make_deletion_entry(env.default_dockerfile_path.clone())?,
+            ],
+        ));
+    }
+    Ok(out)
+}
+
+fn gather_project_files(repos: &Array, env: &Environment) -> ArgosResult<Vec<RepoEnvironment>> {
+    let mut out = Vec::with_capacity(repos.len());
+    for repo in repos {
+        out.push(RepoEnvironment::new(&repo.to_string(), env)?);
+    }
+    Ok(out)
+}
+
+fn get_user_confirmation() -> bool {
+    let mut s = String::new();
+    println!(
+        "You are about to delete files permanently. There is no built-in way of recovering these files. Are you sure? Type 'Yes. Delete my files!' to confirm. "
+    );
+    stdin()
+        .read_line(&mut s)
+        .expect("Did not enter a valid string");
+    let s = s.trim();
+    if s == "Yes. Delete my files!" {
+        true
+    } else {
+        println!("Aborting.");
+        println!("'{s}' does not match 'Yes. Delete my files!'.");
+        println!("No files were deleted.");
+        false
+    }
+}
+
+pub struct Clean {
+    about: String,
+    flags: Vec<CliFlag>,
+}
+impl Clean {
+    pub fn new(env: &mut Environment) -> Clean {
+        let about = {
+            env.layouter.clear();
+            env.layouter
+                .line("Used to free up disk space.")
+                .blank_line()
+                .line("Argos limits the space that it uses by itself.")
+                .line("Calling this during normal usage is not necessary.")
+                .blank_line()
+                .line("This is most useful when dealing with flaky repos or if you need to clean up failed runs manually.")
+                .blank_line()
+                .line("Please note this will delete data without any built-in way of recovering that data.")
+                .render(&env.thoth)
+                .expect("Invalid utf")
+        };
+        Clean {
+            about,
+            flags: clean_flags(&mut env.layouter, &env.thoth),
+        }
+    }
+}
+impl<'c> CliCommand<'c> for Clean {
+    fn name(&self) -> String {
+        "clean".to_string()
+    }
+    fn short_about(&self) -> String {
+        "Remove data from disk.".to_string()
+    }
+    fn long_about(&self) -> String {
+        self.about.clone()
+    }
+    fn flags(&self) -> &Vec<CliFlag> {
+        &self.flags
+    }
+    fn subcommands(&self) -> Vec<std::rc::Rc<dyn CliCommand<'c>>> {
+        vec![]
+    }
+    fn execute(&self, _cli: &eshu::Cli<'c>) {}
+}

@@ -2,7 +2,10 @@ pub mod git;
 
 use std::time::Duration;
 
-use athena::sorting::kahns_managed;
+use athena::{
+    sorting::kahns_managed,
+    system::{get_gid, get_uid},
+};
 use nabu::{Array, XffValue};
 
 use crate::{
@@ -11,6 +14,24 @@ use crate::{
     utils::git::latest_git_hash,
 };
 
+/// Takes a `byte_size` and transforms it into an appropriate scale for display.
+pub fn cast_size_in_bytes_up(byte_size: u64) -> String {
+    const KB: u64 = 1000;
+    const MB: u64 = KB * 1000;
+    const GB: u64 = MB * 1000;
+    if byte_size < KB {
+        format!("{byte_size} Bytes")
+    } else if byte_size < MB {
+        let byte_size = (byte_size as f64) / (KB as f64);
+        format!("{byte_size:.1} Kilobytes")
+    } else if byte_size < GB {
+        let byte_size = (byte_size as f64) / (MB as f64);
+        format!("{byte_size:.1} Megabytes")
+    } else {
+        let byte_size = (byte_size as f64) / (GB as f64);
+        format!("{byte_size:.1} Gigabytes")
+    }
+}
 /// Takes in a list of repositories and returns a list sorted by their dependencies. First element
 /// is required by later elements
 pub fn sort_repo_list(repo_list: &Array, env: &Environment) -> ArgosResult<Array> {
@@ -22,7 +43,7 @@ pub fn sort_repo_list(repo_list: &Array, env: &Environment) -> ArgosResult<Array
         let repo_env = RepoEnvironment::new(&repo, env)?;
         let mut dependencies = Vec::new();
         if repo_env.repo_advanced_config_path.exists() {
-            let config_data = nabu::serde::read(&repo_env.repo_advanced_config_path)
+            let config_data = mawu::read::json(&repo_env.repo_advanced_config_path)
                 .map_err(|e| ArgosError::Xff(e.to_string()))?
                 .into_object()
                 .ok_or(ArgosError::XffValue(
@@ -60,7 +81,7 @@ pub fn sort_repo_list(repo_list: &Array, env: &Environment) -> ArgosResult<Array
 
 pub fn was_updated(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
     let latest_hash = latest_git_hash(&repo_env.repo_path)?;
-    let mut repo_metadata = match nabu::serde::read(&repo_env.repo_tracking_xff) {
+    let repo_metadata = match nabu::serde::read(&repo_env.repo_tracking_xff) {
         Ok(xff) => {
             if xff.is_object() {
                 xff.into_object().unwrap()
@@ -70,7 +91,9 @@ pub fn was_updated(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
                 ));
             }
         }
-        Err(e) => return Err(ArgosError::Xff(e.to_string())),
+        // A brand-new repo that fails on its first run gets permanently stuck if I return
+        // an error -> Just try and integrate it
+        Err(_) => return Ok(true),
     };
     let previous_hash = match repo_metadata.get("hash") {
         Some(x) => match x.as_string() {
@@ -80,21 +103,18 @@ pub fn was_updated(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
             }
         },
         None => {
-            return Err(ArgosError::XffValue("Hash must be present.".to_string()));
+            // A brand-new, but failing repo can get stuck here too.
+            return Ok(true);
         }
     };
     let mut overwrite = false;
     if let Some(date) = repo_metadata.get("last_run") {
-        let last_run = {
-            let tmp = match date.into_unix_timestamp() {
-                Some(x) => x,
-                None => {
-                    return Err(ArgosError::XffValue(
-                        "Last run must be a unix timestamp.".to_string(),
-                    ));
-                }
-            };
-            horae::Utc::from_timestamp(tmp)
+        let last_run = if let Some(date) = date.into_unix_timestamp() {
+            horae::Utc::from_timestamp(date)
+        } else {
+            return Err(ArgosError::XffValue(
+                "Last run must be a unix timestamp.".to_string(),
+            ));
         };
         // To spread the repo integration out over time if nothing has been committed
         // License and Cargo update should trigger every once in a while
@@ -106,7 +126,7 @@ pub fn was_updated(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
         //
         // BUT: as soon as we leave ASCII space, the sums can get stupidly large, use an emoticon
         // in the name and that alone can reach into the thousands
-        let salt: u64 = repo_env.repo.as_bytes().iter().map(|x| *x as u64).sum();
+        let salt: u64 = repo_env.repo.as_bytes().iter().map(|x| u64::from(*x)).sum();
         let mut spreadder_mins: u64 = (60 * 24 * 7) + salt;
         // Capped to 15k minutes ~ 10.5 days; Floor at 7.5k minutes ~ 5.25 days
         if spreadder_mins > 15000 {
@@ -121,13 +141,12 @@ pub fn was_updated(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
         if last_run + Duration::from_mins(spreadder_mins) <= now {
             overwrite = true;
         }
+    } else {
+        overwrite = true;
     }
     if &latest_hash == previous_hash && !overwrite {
         return Ok(false);
     }
-    repo_metadata.insert("hash", latest_hash);
-    nabu::serde::write(&repo_env.repo_tracking_xff, XffValue::from(repo_metadata))
-        .map_err(|e| ArgosError::Xff(e.to_string()))?;
     Ok(true)
 }
 
@@ -148,25 +167,42 @@ pub fn get_dir_size(path: &std::path::Path) -> std::io::Result<u64> {
     Ok(size)
 }
 
+pub fn validate_git_root(root: &str) -> bool {
+    let is_user_at_host = {
+        let mut tmp_iter = root.split(':');
+        if let Some(split) = tmp_iter.next() {
+            split.contains('@')
+        } else {
+            false
+        }
+    };
+    root.starts_with("ssh://")
+        || root.starts_with("https://")
+        || root.starts_with("http://")
+        || is_user_at_host
+}
+
+pub fn read_all_succeeded(repo_env: &RepoEnvironment) -> ArgosResult<bool> {
+    nabu::serde::read(&repo_env.repo_tracking_xff)
+        .map_err(|err| ArgosError::Xff(err.to_string()))?
+        .as_object()
+        .ok_or(ArgosError::XffValue(
+            "Repo metadata XFF must be an object.".to_string(),
+        ))?
+        .get("all_succeeded")
+        .ok_or(ArgosError::XffValue(
+            "Repo metadata object must contain key 'all_succeeded'.".to_string(),
+        ))?
+        .into_boolean()
+        .ok_or(ArgosError::XffValue(
+            "Repo metadata object key 'all_succeeded' stores not a boolean!".to_string(),
+        ))
+}
+
 /// Gets the uid and gid of the current user
 ///
 /// Returns a string of the form `{uid}:{gid}`
 #[allow(clippy::similar_names)]
-pub fn get_uid_gid() -> ArgosResult<String> {
-    let output_uid = std::process::Command::new("id")
-        .arg("-u")
-        .output()
-        .map_err(|e| ArgosError::IntegrateRepoTest(e.to_string()))?;
-    let output_uid = String::from_utf8_lossy(&output_uid.stdout)
-        .trim()
-        .to_string();
-    let output_gid = std::process::Command::new("id")
-        .arg("-g")
-        .output()
-        .map_err(|e| ArgosError::IntegrateRepoTest(e.to_string()))?;
-    let output_gid = String::from_utf8_lossy(&output_gid.stdout)
-        .trim()
-        .to_string();
-    let output = format!("{output_uid}:{output_gid}");
-    Ok(output)
+pub fn get_uid_gid() -> String {
+    format!("{}:{}", get_uid(), get_gid())
 }

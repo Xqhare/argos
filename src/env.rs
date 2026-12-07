@@ -1,10 +1,16 @@
+use std::collections::HashSet;
 use std::fs::create_dir_all;
 use std::path::PathBuf;
 
-use crate::error::{ArgosError, ArgosResult};
+use crate::{
+    error::{ArgosError, ArgosResult},
+    utils::validate_git_root,
+};
 use areia::BaseDirs;
-use athena::process::{IoNiceClass, SchedulerPolicy, set_ionice_value, set_scheduler};
+use athena::text_layouter::TextLayouter;
+use eshu::MAX_HELP_TEXT_WIDTH;
 use nabu::{Array, Object, XffValue};
+use thoth::Thoth;
 
 // I assume a correctly set up git config
 const GIT_ROOT_URL: &str = "ssh://git@serverle:2222/Xqhare/";
@@ -23,7 +29,18 @@ pub struct RepoEnvironment {
 
 impl RepoEnvironment {
     pub fn new(repo: &str, env: &Environment) -> ArgosResult<RepoEnvironment> {
-        let repo_git_url = format!("{}{}.git", env.git_root_url, repo);
+        let repo_git_url = if validate_git_root(&env.git_root_url) {
+            if env.git_root_url.ends_with('/') {
+                format!("{}{}.git", env.git_root_url, repo)
+            } else {
+                format!("{}/{}.git", env.git_root_url, repo)
+            }
+        } else {
+            return Err(ArgosError::Environment(format!(
+                "Provided url invalid.\nSupported formats:\n- ssh://\n- https://\n- http://\n- user@host:\n\nGot: '{}'",
+                env.git_root_url
+            )));
+        };
         let repo_path = env.argos_root_path.join(repo);
         let repo_tracking_xff = env.argos_repo_tracking_path.join(format!("{repo}.xff"));
         let repo_tracking_json = env.argos_repo_tracking_path.join(format!("{repo}.json"));
@@ -58,9 +75,15 @@ pub struct Environment {
     pub argos_root_path: PathBuf,
     pub repo_list_path: PathBuf,
     pub argos_repo_tracking_path: PathBuf,
+    pub argos_cargo_cache_path: PathBuf,
     pub argos_cargo_registry_path: PathBuf,
     pub argos_cargo_git_path: PathBuf,
     pub default_dockerfile_path: PathBuf,
+    pub docker_empty_context_path: PathBuf,
+    pub built_images: HashSet<String>,
+    pub lockfile: PathBuf,
+    pub thoth: Thoth,
+    pub layouter: TextLayouter,
 }
 
 impl Environment {
@@ -74,8 +97,9 @@ impl Environment {
         let argos_cargo_registry_path = argos_cargo_cache_path.join("registry");
         let argos_cargo_git_path = argos_cargo_cache_path.join("git");
         let default_dockerfile_path = argos_root_path.join("Dockerfile.default");
+        let docker_empty_context_path = argos_root_path.join("docker_context");
 
-        // Ensure root, tracking and cache directories exist
+        // Ensure root, tracking, cache and empty docker context directories exist
         create_dir_all(&argos_root_path).map_err(|e| {
             ArgosError::Environment(format!("Failed to create argos root directory: {e}"))
         })?;
@@ -90,6 +114,11 @@ impl Environment {
         })?;
         create_dir_all(&argos_cargo_git_path).map_err(|e| {
             ArgosError::Environment(format!("Failed to create cargo git directory: {e}"))
+        })?;
+        create_dir_all(&docker_empty_context_path).map_err(|e| {
+            ArgosError::Environment(format!(
+                "Failed to create empty docker context directory: {e}"
+            ))
         })?;
 
         let repo_list_path = {
@@ -121,29 +150,36 @@ impl Environment {
             })?;
         }
 
-        setup_process()?;
+        let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH);
+        layouter.reserve(32);
+        let thoth = Thoth::new()
+            .map_err(|err| ArgosError::SetupProcess(format!("Cannot initalise 'Thoth': {err}")))?;
+        let lockfile = argos_root_path.clone().join("lockfile.lock");
+        let repo_list = mawu::read::json(&repo_list_path)?
+            .into_object()
+            .ok_or(ArgosError::Json("Repo list is not an array".to_string()))?;
+        // Providing a git_root is optional
+        let git_root_url = if let Some(git_root) = repo_list.get("git_root") {
+            git_root.into_string().ok_or(ArgosError::XffValue(
+                "Supplied git root must be a string".to_string(),
+            ))?
+        } else {
+            GIT_ROOT_URL.to_string()
+        };
         Ok(Environment {
-            git_root_url: GIT_ROOT_URL.to_string(),
+            git_root_url,
             repo_list_path,
             argos_repo_tracking_path,
             argos_root_path,
+            argos_cargo_cache_path,
             argos_cargo_registry_path,
             argos_cargo_git_path,
             default_dockerfile_path,
+            docker_empty_context_path,
+            built_images: HashSet::new(),
+            layouter,
+            thoth,
+            lockfile,
         })
     }
-}
-
-fn setup_process() -> ArgosResult<()> {
-    if let Err(e) = set_scheduler(SchedulerPolicy::Idle, 19) {
-        return Err(ArgosError::SetupProcess(format!(
-            "Failed to set scheduler: {e}"
-        )));
-    }
-    if let Err(e) = set_ionice_value(IoNiceClass::Idle, 0) {
-        return Err(ArgosError::SetupProcess(format!(
-            "Failed to set ionice value: {e}"
-        )));
-    }
-    Ok(())
 }

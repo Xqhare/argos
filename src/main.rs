@@ -1,62 +1,116 @@
 #![warn(clippy::all)]
 #![warn(clippy::pedantic)]
-
+#![expect(
+    clippy::struct_excessive_bools,
+    clippy::unnecessary_debug_formatting,
+    clippy::type_complexity,
+    clippy::too_many_lines,
+    clippy::too_many_arguments,
+    clippy::cast_precision_loss,
+    clippy::assigning_clones,
+    clippy::match_like_matches_macro,
+    reason = "At some point tackle these"
+)]
+use athena::text_layouter::TextLayouter;
+use eshu::MAX_HELP_TEXT_WIDTH;
 use nabu::Array;
+use std::{path::PathBuf, process::exit};
 
 use crate::{
+    cli::cli,
     env::Environment,
+    error::exit_codes::{EXIT_ERR, EXIT_LOCKED},
     error::{ArgosError, ArgosResult},
     repo::continuously_integrate_repo,
-    utils::sort_repo_list,
 };
 
+mod cli;
 mod env;
 mod error;
 mod repo;
 mod utils;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Set up and check environment
     let mut env = Environment::new()?;
-    // Continously integrate
-    continuously_integrate(&mut env)?;
+    cli(&mut env);
     Ok(())
 }
 
-fn continuously_integrate(env: &mut Environment) -> ArgosResult<()> {
-    let repo_list = read_repo_list(env)?;
-    let sorted_repo_list = sort_repo_list(&repo_list, env)?;
+fn write_lockfile(lockfile: &PathBuf) {
+    if lockfile.exists() {
+        eprintln!(
+            "Lockfile found. Another Argos instance may be running or Argos crashed in a previous run.\n\nRemove '{lockfile:#?}' if error persists and you have made sure no other Argos instance is active."
+        );
+        exit(EXIT_LOCKED)
+    } else if let Err(err) = std::fs::write(lockfile, []) {
+        eprintln!("Cannot write lockfile. Aborting.\n\nError: {err}");
+        exit(EXIT_ERR)
+    }
+}
+
+fn remove_lockfile(lockfile: &PathBuf) -> bool {
+    if let Err(err) = std::fs::remove_file(lockfile) {
+        eprintln!(
+            "Cannot remove lockfile. Please remove '{lockfile:#?}' manually.\n\nError: {err}"
+        );
+        false
+    } else {
+        true
+    }
+}
+
+fn continuously_integrate(
+    env: &mut Environment,
+    repos: Array,
+    skip_unchanged: bool,
+    no_commit: bool,
+    steps: Option<&Vec<String>>,
+    do_dry: bool,
+    dry: &mut Vec<String>,
+) -> ArgosResult<()> {
     let mut failed_repos: Vec<String> = Vec::new();
-    for repo in sorted_repo_list {
+    let mut layouter = TextLayouter::new(MAX_HELP_TEXT_WIDTH - 1);
+    layouter.reserve(128);
+    for repo in repos {
         let repo = repo.into_string().ok_or(ArgosError::XffValue(
             "Repo array must contain only strings as children.".to_string(),
         ))?;
-        if !continuously_integrate_repo(env, &repo, &failed_repos) {
+        if do_dry {
+            layouter.clear();
+            dry.push(format!("Integrating '{repo}'\n\n"));
+        }
+        if !continuously_integrate_repo(
+            env,
+            &repo,
+            &failed_repos,
+            skip_unchanged,
+            no_commit,
+            steps,
+            do_dry,
+            dry,
+        ) {
             failed_repos.push(repo);
+        }
+        if do_dry {
+            layouter.separator();
+            dry.push(layouter.render(&env.thoth)?);
         }
     }
     Ok(())
 }
 
+fn make_repo_list(env: &mut Environment) -> ArgosResult<Array> {
+    read_repo_list(env)
+}
+
 fn read_repo_list(env: &mut Environment) -> ArgosResult<Array> {
-    let repo_list = mawu::read::json(&env.repo_list_path)?.into_object();
-    if let Some(repo_list) = repo_list {
-        // Providing a git_root is optional
-        if let Some(git_root) = repo_list.get("git_root") {
-            env.git_root_url = git_root.into_string().ok_or(ArgosError::XffValue(
-                "Supplied git root must be a string".to_string(),
-            ))?;
-        }
-        match repo_list.get("repos") {
-            Some(repos) => match repos.into_array() {
-                Some(repos) => Ok(repos),
-                None => Err(ArgosError::Json("Repo list is not an array".to_string())),
-            },
-            None => Err(ArgosError::Json(
-                "Repo list is missing repos array".to_string(),
-            )),
-        }
-    } else {
-        Err(ArgosError::Json("Repo list is not an array".to_string()))
-    }
+    mawu::read::json(&env.repo_list_path)?
+        .into_object()
+        .ok_or(ArgosError::Json("Repo list is not an array".to_string()))?
+        .get("repos")
+        .ok_or(ArgosError::Json(
+            "Repo list is missing repos array".to_string(),
+        ))?
+        .into_array()
+        .ok_or(ArgosError::Json("Repo list is not an array".to_string()))
 }
