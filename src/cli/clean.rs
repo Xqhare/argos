@@ -1,7 +1,7 @@
 use std::{
     fs::{self, File, remove_dir_all, remove_file},
     io::stdin,
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use athena::text_layouter::{TextLayouter, bullet_chars::unicode::TRIANGULAR_BULLET};
@@ -207,7 +207,9 @@ fn make_deletion_list(
                 .metadata()
                 .map_err(|e| ArgosError::Clean(e.to_string()))?;
             if meta.is_dir() {
-                let size = get_dir_size(&entry.path()).map_err(|err| {
+                let more_tmp = entry.path().to_string_lossy().to_string();
+                let tmp: &Path = Path::new(more_tmp.trim());
+                let size = get_dir_size(&tmp).map_err(|err| {
                     ArgosError::Cli(format!(
                         "Cannot get size of '{:#?}'.\nError: ’{err:#?}",
                         entry.path()
