@@ -7,6 +7,6 @@
   "format": {},
   "update": {},
   "license": {},
-  "requires": ["athena", "areia", "horae", "mawu", "nabu"]
+  "requires": ["areia","athena", "eshu", "horae", "mawu", "nabu", "nemesis", "thoth"]
 }
 
