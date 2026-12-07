@@ -153,7 +153,7 @@ pub fn git_commit(repo_path: &Path, command: &str, message: &str) -> ArgosResult
         .arg("-C")
         .arg(repo_path)
         .arg("add")
-        .arg("-a")
+        .arg("-A")
         .output()
         .map_err(|e| ArgosError::Git(format!("Failed to add files to be committed: {e}")))?;
     if !output.status.success() {
