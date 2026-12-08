@@ -167,7 +167,7 @@ fn make_project_buckets(
                 if line.starts_with('[') {
                     break;
                 }
-                if line.contains(" = { git = \"") {
+                if line.contains(" = { git = \"") && !line.starts_with('#') {
                     let name = line.split('=').next().expect("Must contain =");
                     let name = name.trim();
                     gits.push(name.to_string());
