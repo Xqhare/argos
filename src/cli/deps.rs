@@ -40,7 +40,7 @@ fn make_final_output(
     let layouter = &mut env.layouter;
     let mut all_git_untracked: Vec<String> = Vec::with_capacity(8);
     for project in buckets {
-        layouter.header(&project.0);
+        layouter.header(format!("Project: {}", &project.0));
         if !project.1.is_empty() {
             layouter.blank_line();
             layouter.header_with_depth("Git dependencies", 2);
