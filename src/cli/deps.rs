@@ -102,6 +102,7 @@ fn make_final_output(
                 }
             });
         }
+        layouter.separator();
     }
     if !all_git_untracked.is_empty() {
         let mut tmp_str = "argos config --track".to_string();
