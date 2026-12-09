@@ -10,7 +10,7 @@ ExecStart=/usr/bin/argos run --idle --skip-unchanged
 # User=xqhare
 # Group=xqhare
 
-# The '--idle' flag does this automatically
+# The '--idle' flag does this automatically, if compiled using glibc. If you are using musl, drop the '--idle' flag in favor of:
 # CPUSchedulingPolicy=idle
 # Nice=19
 # IOSchedulingClass=idle
