@@ -122,7 +122,7 @@ fn deconstruct_advanced_config(
                 })?;
                 for dep in value {
                     if let Some(dependency) = dep.into_string() {
-                        dependencies.push(dependency);
+                        dependencies.push(dependency.trim().to_string());
                     } else {
                         return Err(ArgosError::SetupRepoConfig(
                             "Dependency is not a string".to_string(),
