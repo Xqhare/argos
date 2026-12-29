@@ -5,3 +5,4 @@
 	* Ignore the git commit hash check if a repo should be tested
 - [x] (3) Fix automatic redeploy :: +bug @home_lab
 	* Should only be updating docker permissions (file perms for the repo)
+- [ ] Use process commands from athena :: instead of calling std::process::Command myself, wrote a wrapper!
