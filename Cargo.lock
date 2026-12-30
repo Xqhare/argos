@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "aequa"
 version = "1.3.1"
-source = "git+https://github.com/xqhare/aequa#38482f4e586504d955d9cf242aa70ec9e0272452"
+source = "git+https://github.com/xqhare/aequa#b8fa3282d104af5a338850e9a30849f4f6a7bb7b"
 dependencies = [
  "nemesis",
 ]
@@ -13,8 +13,9 @@ dependencies = [
 [[package]]
 name = "areia"
 version = "1.2.0"
-source = "git+https://github.com/xqhare/areia#f711591c896397e0514949145b73489a5bcfb087"
+source = "git+https://github.com/xqhare/areia#0de84f86020822fdc01a65c5dc062ccabac7b5a9"
 dependencies = [
+ "libc",
  "nemesis",
 ]
 
@@ -35,7 +36,7 @@ dependencies = [
 [[package]]
 name = "athena"
 version = "2.2.1"
-source = "git+https://github.com/xqhare/athena#c66775f8cc2ba5d89b21f3d2d27bf9ff3a961679"
+source = "git+https://github.com/xqhare/athena#52bc2ecbc78f7b5837752cfc5a64be644fd159cf"
 dependencies = [
  "aequa",
  "libc",
@@ -45,8 +46,8 @@ dependencies = [
 
 [[package]]
 name = "eshu"
-version = "1.1.0"
-source = "git+https://github.com/xqhare/eshu#58e7d0e46f499b5a82715d98490e09c9b559f1ff"
+version = "1.1.1"
+source = "git+https://github.com/xqhare/eshu#250d553706cd1ccebdc740f79d3ff4ccc2b835fb"
 dependencies = [
  "athena",
  "nemesis",
@@ -55,7 +56,7 @@ dependencies = [
 [[package]]
 name = "horae"
 version = "1.4.1"
-source = "git+https://github.com/xqhare/horae#19ca78cf1deb39756af8fd65bee0f98e01f15816"
+source = "git+https://github.com/xqhare/horae#62be72880f3e804eafca4258d1ab029e687ba657"
 dependencies = [
  "aequa",
  "nemesis",
@@ -81,7 +82,7 @@ dependencies = [
 [[package]]
 name = "nabu"
 version = "4.1.0"
-source = "git+https://github.com/xqhare/nabu#bf43aaa1e96b7c319c99bca43e048fc4e1262112"
+source = "git+https://github.com/xqhare/nabu#82f7af22cda335dfd220a945251bc3ba8959abd3"
 dependencies = [
  "athena",
  "nemesis",
@@ -90,7 +91,7 @@ dependencies = [
 [[package]]
 name = "nemesis"
 version = "1.0.0"
-source = "git+https://github.com/xqhare/nemesis#fa76251f9e0068f2a8f5b35b3fa28d47d27bc183"
+source = "git+https://github.com/xqhare/nemesis#6572cc54e80f65edae12a56479e5d626ce8e0d4a"
 
 [[package]]
 name = "thoth"
